@@ -1,0 +1,64 @@
+# Machine-learning models (Marc)
+
+Three models that fill gaps in the product data, so the app can answer for (almost) any barcode:
+
+| Model | Question it answers | Winner | Test cost (lower is better) | Coverage gained |
+|---|---|---|---|---|
+| Food group | "What kind of product is this?" (38 groups, e.g. *Cheese*, *Breakfast cereals*) | Neural net (1 hidden layer, 256 units) | $25.33 per 1,000 products; 97.4% correct when it answers | 98,547 of 231,370 products that had no group |
+| Yuka score | "How healthy is it?" (0-100) | Neural net (1 hidden layer, 256 units) | $69 per 1,000 products ($95 when nutrients are missing) | 61,882 of 101,956 products that had no score |
+| Diet & allergy flags | "Is it safe for me?" for 12 restrictions: vegan, vegetarian, pescetarian, dairy, gluten, soy, egg, tree nut, peanut, sesame, fish, shellfish | LightGBM | $6.76 per 1,000 checks | Every product gets safe / not safe / unknown |
+
+Each model was compared against four others (logistic or ridge regression, decision tree, random forest, LightGBM or neural net) with 5-fold cross-validation **split by brand**, so a brand seen in training never appears in its test fold. Every model is allowed to answer **"unknown"** when a wrong answer would cost more than not answering; the cut-offs come from the business costs we agreed on (for example, wrongly calling a product allergy-safe costs $24, saying "check the label" costs $0.60).
+
+## Data
+
+* Source: Open Food Facts products sold in the US, UK, Canada, Australia, Ireland and New Zealand with an ingredient list, merged with Yuka scores: **532,781 products**.
+* `data/product_predictions.csv.gz` (14 MB) holds the final answer for every product, one row per barcode:
+  `code, product_name, brands, food_group, food_group_source, yuka_score, yuka_source` and the 12 restriction columns.
+  `*_source` is `original` (came with the data), `model` (our prediction) or `unknown`.
+* The raw merged dataset (`luckybite_merged.csv.gz`, 126 MB) and per-fold model outputs are too large for GitHub. They live in the project's shared folder; ask Marc for a copy if you need to retrain.
+
+## Using it in the app
+
+```python
+from ml.product_lookup import ProductLookup
+
+db = ProductLookup()                                 # load once at app start (~3-5 s)
+db.lookup("0000111301263")                           # name, brand, food group, Yuka score, all 12 flags
+db.check("0000111301263", ["vegan", "peanut"])       # {"vegan": "not safe", "peanut": "safe"}
+db.alternatives("0000111301263", ["dairy"], n=3)     # 3 healthier products in the same group, safe for the user
+```
+
+After loading, each lookup takes well under a second (target was 15 seconds per product). Only the Python standard library is needed. Try it from the repo root with `python -m ml.product_lookup <barcode>`.
+
+### With the data feeder (`food_db_adapter.py`)
+
+`ml/feeder_bridge.py` connects the models to the feeder without changing it:
+
+```python
+from food_db_adapter import search_products_for_ai
+from ml.feeder_bridge import add_model_predictions, get_model_predictions_tool, MODEL_PREDICTIONS_TOOL
+
+result = search_products_for_ai("Nutella 750 g jar", hydrate_limit=3)
+for cand in result["candidates"]:
+    if cand.get("product"):
+        add_model_predictions(cand["product"], ["vegan", "tree nuts"])   # adds product["model_predictions"]
+```
+
+Or register `MODEL_PREDICTIONS_TOOL` as a third AI tool next to `search_food_products` and `find_food_alternatives`, handled by `get_model_predictions_tool(barcode, restrictions)`. The AI calls it once it has picked a candidate's barcode. This is most useful when Open Food Facts has no ingredient list (the feeder then says "uncertain") or no Nutri-Score. Everyday words such as "milk", "peanuts" or "pescatarian" are mapped to the model's 12 restriction names. Barcodes outside the 532,781 covered products return `"status": "not_in_model_table"`, and the AI falls back to the feeder.
+
+How to show the answers:
+
+* **food_group = "unknown"**: hide the category and skip alternatives.
+* **yuka_score = None**: say the score isn't available yet.
+* **restriction = "unknown"**: show "Check the label" rather than safe or not safe.
+
+## Retraining
+
+`training/` has the scripts behind each model, plus the cross-validation results:
+
+* `training/category/`: food-group classifier (`prep.py` → `run.py` per model and fold → `final_fill.py`); per-group accuracy in `mlp_per_class.csv`.
+* `training/yuka/`: Yuka score regression (`prep.py`, `makefolds.py`, `run.py`, `tune.py`, `final_fill.py`); results in `results_summary.json`.
+* `training/diet/`: diet and allergy flags (`prep.py` builds labels, `train.py` / `run.py` cross-validate, `fill.py` predicts, `match.py` and `post.py` apply the ingredient-matching and evidence rules); results in `cv_results_all_models.csv`.
+
+They need `pandas`, `numpy`, `scikit-learn`, `lightgbm` and the raw merged dataset, and expect it in a `data/` folder next to them. Some paths in the scripts point to the original working folders and may need adjusting.
