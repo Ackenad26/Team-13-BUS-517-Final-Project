@@ -97,10 +97,48 @@ def get_model_predictions_tool(barcode: Any, restrictions: list[str] | None = No
     }
 
 
+# Allergen tags on the live Open Food Facts record -> restrictions they make "not safe".
+LABEL_TAG_RULES = {
+    "en:milk": ["dairy", "vegan"],
+    "en:gluten": ["gluten"],
+    "en:soybeans": ["soy"],
+    "en:eggs": ["egg", "vegan"],
+    "en:nuts": ["tree_nut"],
+    "en:peanuts": ["peanut"],
+    "en:sesame-seeds": ["sesame"],
+    "en:fish": ["fish", "vegan", "vegetarian"],
+    "en:crustaceans": ["shellfish", "vegan", "vegetarian", "pescetarian"],
+    "en:molluscs": ["shellfish", "vegan", "vegetarian", "pescetarian"],
+}
+
+
+def _label_not_safe(product_data: dict[str, Any]) -> dict[str, str]:
+    """Restrictions the live label rules out ("contains" or "may contain"), with the tag as evidence."""
+    allergens = product_data.get("allergens") or {}
+    tags = list(allergens.get("declared_tags") or []) + list(allergens.get("may_contain_tags") or [])
+    out: dict[str, str] = {}
+    for tag in tags:
+        for r in LABEL_TAG_RULES.get(str(tag).lower(), []):
+            out.setdefault(r, tag)
+    return out
+
+
 def add_model_predictions(product_data: dict[str, Any], restrictions: list[str] | None = None) -> dict[str, Any]:
-    """Attach model predictions to a feeder product dict, in place, and return it."""
+    """Attach model predictions to a feeder product dict, in place, and return it.
+
+    The live label always wins over the model: if the Open Food Facts record declares
+    an allergen (or "may contain" it), that restriction becomes "not safe" whatever the
+    model said, and the override is listed in label_overrides."""
     barcode = product_data.get("barcode") or product_data.get("requested_barcode")
-    product_data["model_predictions"] = get_model_predictions_tool(barcode, restrictions)
+    mp = get_model_predictions_tool(barcode, restrictions)
+    if mp.get("status") == "ok":
+        overrides = {}
+        for r, tag in _label_not_safe(product_data).items():
+            if r in mp["restriction_flags"] and mp["restriction_flags"][r] != "not safe":
+                overrides[r] = {"model_said": mp["restriction_flags"][r], "label_tag": tag}
+                mp["restriction_flags"][r] = "not safe"
+        mp["label_overrides"] = overrides
+    product_data["model_predictions"] = mp
     return product_data
 
 

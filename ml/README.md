@@ -14,7 +14,7 @@ Each model was compared against four others (logistic or ridge regression, decis
 
 * Source: Open Food Facts products sold in the US, UK, Canada, Australia, Ireland and New Zealand with an ingredient list, merged with Yuka scores: **532,781 products**.
 * `data/product_predictions.csv.gz` (14 MB) holds the final answer for every product, one row per barcode:
-  `code, product_name, brands, food_group, food_group_source, yuka_score, yuka_source` and the 12 restriction columns.
+  `code, product_name, brands, food_group, food_group_source, yuka_score, yuka_source`, the 12 restriction columns, and `us` (1 = sold in the US).
   `*_source` is `original` (came with the data), `model` (our prediction) or `unknown`.
 * The raw merged dataset (`luckybite_merged.csv.gz`, 126 MB) and per-fold model outputs are too large for GitHub. They live in the project's shared folder; ask Marc for a copy if you need to retrain.
 
@@ -26,7 +26,7 @@ from ml.product_lookup import ProductLookup
 db = ProductLookup()                                 # load once at app start (~3-5 s)
 db.lookup("0000111301263")                           # name, brand, food group, Yuka score, all 12 flags
 db.check("0000111301263", ["vegan", "peanut"])       # {"vegan": "not safe", "peanut": "safe"}
-db.alternatives("0000111301263", ["dairy"], n=3)     # 3 healthier products in the same group, safe for the user
+db.alternatives("0000111301263", ["dairy"], n=3)     # 3 US products, same food group, safe for the user, higher Yuka score
 ```
 
 After loading, each lookup takes well under a second (target was 15 seconds per product). Only the Python standard library is needed. Try it from the repo root with `python -m ml.product_lookup <barcode>`.
@@ -46,6 +46,10 @@ for cand in result["candidates"]:
 ```
 
 Or register `MODEL_PREDICTIONS_TOOL` as a third AI tool next to `search_food_products` and `find_food_alternatives`, handled by `get_model_predictions_tool(barcode, restrictions)`. The AI calls it once it has picked a candidate's barcode. This is most useful when Open Food Facts has no ingredient list (the feeder then says "uncertain") or no Nutri-Score. Everyday words such as "milk", "peanuts" or "pescatarian" are mapped to the model's 12 restriction names. Barcodes outside the 532,781 covered products return `"status": "not_in_model_table"`, and the AI falls back to the feeder.
+
+**The live label wins.** If the Open Food Facts record the feeder fetched declares an allergen, or says "may contain" it, `add_model_predictions` sets that restriction to "not safe" even when the model said "safe". It lists each such case under `label_overrides`.
+
+**Recommendations** follow one rule: 3 products in the **same food group**, that are **safe for every restriction the user chose**, with a **higher Yuka score**, and that Open Food Facts lists as **sold in the US**. They are ranked by Yuka score. Some groups are broad. For example, *Sweets* includes candy, sugar, syrups and spreads, so Nutella can get date sugar or fruit gummies as alternatives.
 
 How to show the answers:
 

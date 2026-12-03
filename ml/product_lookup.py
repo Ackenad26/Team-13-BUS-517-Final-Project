@@ -14,6 +14,7 @@ Usage
 
 Values
 ------
+us           : 1 if Open Food Facts lists the product as sold in the US (only these are recommended)
 food_group   : one of 38 Open Food Facts food groups, or "unknown"
 yuka_score   : 0-100 (higher = healthier), or None when the model was not confident
 restrictions : "safe" / "not safe" / "unknown" (= tell the user to check the label)
@@ -46,7 +47,7 @@ class ProductLookup:
                 code = row["code"]
                 self.products[code] = row
                 self.products.setdefault(code.lstrip("0"), row)   # accept barcodes without leading zeros
-                if row["food_group"] != "unknown" and row["yuka_score"] is not None:
+                if row["food_group"] != "unknown" and row["yuka_score"] is not None and row.get("us") == "1":
                     self.by_group[row["food_group"]].append(row)
         for rows in self.by_group.values():
             rows.sort(key=lambda r: r["yuka_score"], reverse=True)
@@ -65,6 +66,7 @@ class ProductLookup:
             "yuka_score": row["yuka_score"],
             "yuka_source": row["yuka_source"],
             "restrictions": {r: row[r] for r in RESTRICTIONS},
+            "sold_in_us": row.get("us") == "1",
         }
 
     def check(self, barcode: str, restrictions: list[str]) -> dict | None:
@@ -78,8 +80,8 @@ class ProductLookup:
         return {r: p["restrictions"][r] for r in restrictions}
 
     def alternatives(self, barcode: str, restrictions: list[str] | None = None, n: int = 3) -> list[dict]:
-        """Top-n products in the same food group with a higher Yuka score that are
-        'safe' for every restriction given. Empty list if nothing qualifies."""
+        """Top-n products sold in the US, in the same food group, with a higher Yuka
+        score, that are 'safe' for every restriction given. Empty list if nothing qualifies."""
         restrictions = restrictions or []
         p = self.lookup(barcode)
         if p is None or p["food_group"] == "unknown":
