@@ -28,6 +28,9 @@ import os
 from collections import defaultdict
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "product_predictions.csv.gz")
+# Depth of each category in the Open Food Facts category tree (1 = top level, e.g. en:spreads;
+# 5 = en:cocoa-and-hazelnuts-spreads). Built from taxonomies/food/categories.txt in openfoodfacts-server.
+DEPTH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "category_depth.json")
 
 RESTRICTIONS = [
     "vegan", "vegetarian", "pescetarian",            # lifestyle diets
@@ -37,7 +40,10 @@ RESTRICTIONS = [
 
 
 class ProductLookup:
-    def __init__(self, path: str = DATA):
+    def __init__(self, path: str = DATA, depth_path: str = DEPTH):
+        import json
+        with open(depth_path, encoding="utf-8") as f:
+            self.depth: dict[str, int] = json.load(f)
         self.products: dict[str, dict] = {}
         self.by_group: dict[str, list[dict]] = defaultdict(list)
         self.by_category: dict[str, list[dict]] = defaultdict(list)   # Open Food Facts category tag -> products
@@ -49,8 +55,9 @@ class ProductLookup:
                 code = row["code"]
                 self.products[code] = row
                 self.products.setdefault(code.lstrip("0"), row)   # accept barcodes without leading zeros
-                if row["food_group"] != "unknown" and row["yuka_score"] is not None and row.get("us") == "1":
-                    self.by_group[row["food_group"]].append(row)
+                if row["yuka_score"] is not None and row.get("us") == "1":
+                    if row["food_group"] != "unknown":
+                        self.by_group[row["food_group"]].append(row)
                     for tag in row["categories"]:
                         self.by_category[tag].append(row)
         for index in (self.by_group, self.by_category):
@@ -89,24 +96,28 @@ class ProductLookup:
         """Top-n products sold in the US, in the same food group, with a higher Yuka
         score, that are 'safe' for every restriction given. Empty list if nothing qualifies.
 
-        Uses the most specific shared category first: the product's Open Food Facts
-        category tags (e.g. en:hazelnut-spreads) are tried from the most specific (fewest
-        products) to the broadest, and the first one that yields n alternatives in the
-        same food group wins. If none does, it falls back to the whole food group.
-        Each result says which category it matched on ("matched_on")."""
+        Uses the deepest category level the product has: its Open Food Facts category
+        tags are tried from the deepest in the category tree (e.g. en:cocoa-and-hazelnuts-spreads)
+        up to the top level (e.g. en:spreads), and the first level with ANY qualifying substitute wins. Up to n
+        are returned from that level only, so it can be 1 or 2. Only if no category level
+        has a substitute does it fall back to the whole food group. Each result says which
+        category it matched on ("matched_on").
+
+        Works the same whether or not the product itself is safe for the user: it always
+        looks for healthier options."""
         restrictions = restrictions or []
         p = self.lookup(barcode)
-        if p is None or p["food_group"] == "unknown":
+        if p is None:
             return []
         base = p["yuka_score"] if p["yuka_score"] is not None else -1
-        group = p["food_group"]
+        group = p["food_group"]          # "unknown" -> subcategories only, no food-group check
 
         def pick(pool):
             out = []
             for row in pool:
                 if row["yuka_score"] <= base:
                     break                               # sorted high -> low
-                if row["code"] == p["code"] or row["food_group"] != group:
+                if row["code"] == p["code"] or (group != "unknown" and row["food_group"] != group):
                     continue
                 if all(row[r] == "safe" for r in restrictions):
                     out.append(row)
@@ -114,19 +125,19 @@ class ProductLookup:
                         break
             return out
 
-        tags = sorted((t for t in p["categories"] if t in self.by_category), key=lambda t: len(self.by_category[t]))
+        # only real taxonomy categories; with no food group, skip top-level ones like en:snacks
+        min_depth = 2 if group == "unknown" else 1
+        tags = sorted((t for t in p["categories"]
+                       if t in self.by_category and self.depth.get(t, 0) >= min_depth and t != "en:undefined"),
+                      key=lambda t: (-self.depth.get(t, 0), len(self.by_category[t])))
         best, best_on = [], group
         for tag in tags:
             found = pick(self.by_category[tag])
-            if len(found) == n:
+            if found:
                 best, best_on = found, tag
                 break
-            if len(found) > len(best):
-                best, best_on = found, tag
-        if len(best) < n:
-            found = pick(self.by_group[group])
-            if len(found) > len(best):
-                best, best_on = found, group
+        if not best and group != "unknown":
+            best = pick(self.by_group[group])
         result = []
         for row in best:
             alt = self.lookup(row["code"])

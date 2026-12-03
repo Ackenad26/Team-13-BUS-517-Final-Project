@@ -49,7 +49,9 @@ Or register `MODEL_PREDICTIONS_TOOL` as a third AI tool next to `search_food_pro
 
 **The live label wins.** If the Open Food Facts record the feeder fetched declares an allergen, or says "may contain" it, `add_model_predictions` sets that restriction to "not safe" even when the model said "safe". It lists each such case under `label_overrides`.
 
-**Recommendations** follow one rule: 3 products in the **same category**, that are **safe for every restriction the user chose**, with a **higher Yuka score**, and that Open Food Facts lists as **sold in the US**. They are ranked by Yuka score. "Same category" uses the most specific Open Food Facts subcategory that still gives 3 alternatives (for example, Nutella → `en:cocoa-and-hazelnuts-spreads`, Cheerios → `en:extruded-cereals`). It falls back to the broad food group when the product has no subcategories. Each alternative reports the category it matched on in `matched_on`.
+**Recommendations** are given for every product, whether or not the user can eat it, so they always see a healthier option. The rule: up to 3 products in the **same subcategory**, that are **safe for every restriction the user chose**, with a **higher Yuka score**, and that Open Food Facts lists as **sold in the US**. They are ranked by Yuka score.
+
+"Same subcategory" means the deepest level of the Open Food Facts category tree (`data/category_depth.json`) that the product has and that contains at least one substitute (for example, Nutella → `en:cocoa-and-hazelnuts-spreads`, Cheerios → `en:extruded-cereals`). If that level has only 1 or 2 substitutes, only those are returned. The list is never padded from broader levels. It falls back to the broad food group only when no category level has a substitute. Each alternative reports the category it matched on in `matched_on`.
 
 How to show the answers:
 
