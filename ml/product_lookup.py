@@ -2,7 +2,7 @@
 
 All model predictions are pre-computed in data/product_predictions.csv.gz
 (532,781 products sold in US/UK/CA/AU/IE/NZ), so a lookup is a dictionary
-read: well under a second per product once the table is loaded (~5-10 s, once).
+read: well under a second per product once the table is loaded (~8 s, once).
 
 Usage
 -----
@@ -40,17 +40,22 @@ class ProductLookup:
     def __init__(self, path: str = DATA):
         self.products: dict[str, dict] = {}
         self.by_group: dict[str, list[dict]] = defaultdict(list)
+        self.by_category: dict[str, list[dict]] = defaultdict(list)   # Open Food Facts category tag -> products
         with gzip.open(path, "rt", encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
                 s = row.get("yuka_score")
                 row["yuka_score"] = float(s) if s not in (None, "", "unknown") else None
+                row["categories"] = [t for t in (row.get("categories") or "").split(",") if t]
                 code = row["code"]
                 self.products[code] = row
                 self.products.setdefault(code.lstrip("0"), row)   # accept barcodes without leading zeros
                 if row["food_group"] != "unknown" and row["yuka_score"] is not None and row.get("us") == "1":
                     self.by_group[row["food_group"]].append(row)
-        for rows in self.by_group.values():
-            rows.sort(key=lambda r: r["yuka_score"], reverse=True)
+                    for tag in row["categories"]:
+                        self.by_category[tag].append(row)
+        for index in (self.by_group, self.by_category):
+            for rows in index.values():
+                rows.sort(key=lambda r: r["yuka_score"], reverse=True)
 
     def lookup(self, barcode: str) -> dict | None:
         barcode = str(barcode).strip()
@@ -67,6 +72,7 @@ class ProductLookup:
             "yuka_source": row["yuka_source"],
             "restrictions": {r: row[r] for r in RESTRICTIONS},
             "sold_in_us": row.get("us") == "1",
+            "categories": row["categories"],
         }
 
     def check(self, barcode: str, restrictions: list[str]) -> dict | None:
@@ -81,24 +87,52 @@ class ProductLookup:
 
     def alternatives(self, barcode: str, restrictions: list[str] | None = None, n: int = 3) -> list[dict]:
         """Top-n products sold in the US, in the same food group, with a higher Yuka
-        score, that are 'safe' for every restriction given. Empty list if nothing qualifies."""
+        score, that are 'safe' for every restriction given. Empty list if nothing qualifies.
+
+        Uses the most specific shared category first: the product's Open Food Facts
+        category tags (e.g. en:hazelnut-spreads) are tried from the most specific (fewest
+        products) to the broadest, and the first one that yields n alternatives in the
+        same food group wins. If none does, it falls back to the whole food group.
+        Each result says which category it matched on ("matched_on")."""
         restrictions = restrictions or []
         p = self.lookup(barcode)
         if p is None or p["food_group"] == "unknown":
             return []
         base = p["yuka_score"] if p["yuka_score"] is not None else -1
-        out = []
-        for row in self.by_group[p["food_group"]]:
-            if row["yuka_score"] <= base:
-                break                                   # sorted high -> low
-            if row["code"] == p["code"]:
-                continue
-            if all(row[r] == "safe" for r in restrictions):
-                out.append(self.lookup(row["code"]))
-                if len(out) == n:
-                    break
-        return out
+        group = p["food_group"]
 
+        def pick(pool):
+            out = []
+            for row in pool:
+                if row["yuka_score"] <= base:
+                    break                               # sorted high -> low
+                if row["code"] == p["code"] or row["food_group"] != group:
+                    continue
+                if all(row[r] == "safe" for r in restrictions):
+                    out.append(row)
+                    if len(out) == n:
+                        break
+            return out
+
+        tags = sorted((t for t in p["categories"] if t in self.by_category), key=lambda t: len(self.by_category[t]))
+        best, best_on = [], group
+        for tag in tags:
+            found = pick(self.by_category[tag])
+            if len(found) == n:
+                best, best_on = found, tag
+                break
+            if len(found) > len(best):
+                best, best_on = found, tag
+        if len(best) < n:
+            found = pick(self.by_group[group])
+            if len(found) > len(best):
+                best, best_on = found, group
+        result = []
+        for row in best:
+            alt = self.lookup(row["code"])
+            alt["matched_on"] = best_on
+            result.append(alt)
+        return result
 
 if __name__ == "__main__":
     import json, sys, time

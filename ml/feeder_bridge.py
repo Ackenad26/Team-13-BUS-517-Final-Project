@@ -33,7 +33,7 @@ _DB: ProductLookup | None = None
 
 
 def _db() -> ProductLookup:
-    """Load the prediction table once (~3-5 s), then reuse it."""
+    """Load the prediction table once (~8 s), then reuse it."""
     global _DB
     if _DB is None:
         _DB = ProductLookup()
