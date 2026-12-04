@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lucky Bite Demo</title>
+<style>
+  :root {
+    --bg: #faf7f2; --card: #ffffff; --ink: #1f2328; --muted: #6b7280; --line: #e7e2da;
+    --coral: #ff5e5b; --safe: #1f9d55; --safe-bg: #e7f6ee; --bad: #d64541; --bad-bg: #fdeceb;
+    --unk: #b7791f; --unk-bg: #fdf4e3; --accent: #3e7bd8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15171a; --card: #1e2125; --ink: #eceef1; --muted: #9aa1ab; --line: #2e3238;
+      --safe-bg: #163626; --bad-bg: #3a1c1b; --unk-bg: #3a2f17; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--ink); }
+  header { padding: 20px 16px 8px; max-width: 920px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 24px; } h1 span { color: var(--coral); }
+  .sub { color: var(--muted); margin: 2px 0 0; }
+  main { max-width: 920px; margin: 0 auto; padding: 8px 16px 40px; }
+  form { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .row { display: flex; gap: 8px; }
+  input[type=text] { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 10px 16px; background: var(--coral);
+    color: #fff; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; cursor: pointer;
+    user-select: none; font-size: 13px; background: var(--bg); }
+  .chip.on { background: var(--coral); border-color: var(--coral); color: #fff; }
+  .examples { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .examples a { color: var(--accent); cursor: pointer; margin-right: 10px; }
+  .status { margin: 14px 2px; color: var(--muted); font-size: 14px; }
+  .warn { color: var(--unk); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+    margin-top: 12px; }
+  .top { display: flex; gap: 14px; align-items: flex-start; }
+  .top img { width: 84px; height: 84px; object-fit: contain; border-radius: 10px; background: #fff;
+    border: 1px solid var(--line); flex: none; }
+  .name { font-size: 18px; font-weight: 700; margin: 0; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .score { margin-left: auto; text-align: center; flex: none; }
+  .score b { display: block; width: 62px; height: 62px; line-height: 62px; border-radius: 50%;
+    color: #fff; font-size: 22px; }
+  .score small { color: var(--muted); font-size: 11px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .pill { border-radius: 8px; padding: 4px 9px; font-size: 13px; font-weight: 600; }
+  .pill.safe { background: var(--safe-bg); color: var(--safe); }
+  .pill.bad { background: var(--bad-bg); color: var(--bad); }
+  .pill.unk { background: var(--unk-bg); color: var(--unk); }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px;
+    margin-top: 12px; font-size: 13px; }
+  .facts div span { color: var(--muted); }
+  h3 { font-size: 14px; margin: 16px 0 6px; }
+  .alts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+  .alt { border: 1px solid var(--line); border-radius: 10px; padding: 10px; cursor: pointer; background: var(--bg); }
+  .alt:hover { border-color: var(--coral); }
+  .alt .s { float: right; font-weight: 700; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  details { margin-top: 10px; font-size: 13px; } summary { cursor: pointer; color: var(--muted); }
+  .others .card { padding: 10px 14px; cursor: pointer; }
+  footer { max-width: 920px; margin: 0 auto; padding: 0 16px 30px; font-size: 12px; color: var(--muted); }
+  @media (max-width: 560px) { .top { flex-wrap: wrap; } .score { margin-left: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lucky <span>Bite</span> demo</h1>
+  <p class="sub">Type a product name or barcode, pick your restrictions, and get a verdict plus healthier swaps.</p>
+</header>
+<main>
+  <form id="f">
+    <div class="row">
+      <input id="q" type="text" placeholder="e.g. Cheerios, Nutella 750 g jar, or 0016000163928" autocomplete="off">
+      <button id="go" type="submit">Check</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="examples">Try:
+      <a data-q="0016000163928">Cheerios (barcode)</a>
+      <a data-q="3017620425035">Nutella (barcode)</a>
+      <a data-q="Haribo Goldbears">Haribo Goldbears</a>
+      <a data-q="Oreo cookies">Oreo cookies</a>
+    </div>
+  </form>
+  <div class="status" id="status"></div>
+  <div id="result"></div>
+  <div class="others" id="others"></div>
+</main>
+<footer>Product facts: Open Food Facts (live). Food group, Yuka score, diet/allergy flags and swaps: Team 13 ML models.
+  "Check the label" means the model wasn't confident. Lucky Bite is a heads-up, not a guarantee: with a serious allergy, always read the package.</footer>
+<script>
+const LABELS = {vegan:"Vegan", vegetarian:"Vegetarian", pescetarian:"Pescetarian", dairy:"Dairy-free",
+  gluten:"Gluten-free", soy:"Soy-free", egg:"Egg-free", tree_nut:"Tree-nut-free", peanut:"Peanut-free",
+  sesame:"Sesame-free", fish:"Fish-free", shellfish:"Shellfish-free"};
+const chosen = new Set(JSON.parse(localStorageGet("lb_r") || "[]"));
+function localStorageGet(k){ try { return localStorage.getItem(k); } catch(e) { return null; } }
+function localStorageSet(k,v){ try { localStorage.setItem(k,v); } catch(e) {} }
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+for (const [k, v] of Object.entries(LABELS)) {
+  const c = document.createElement("span");
+  c.className = "chip" + (chosen.has(k) ? " on" : ""); c.textContent = v;
+  c.onclick = () => { chosen.has(k) ? chosen.delete(k) : chosen.add(k); c.classList.toggle("on");
+    localStorageSet("lb_r", JSON.stringify([...chosen])); };
+  $("chips").appendChild(c);
+}
+document.querySelectorAll(".examples a").forEach(a => a.onclick = () => { $("q").value = a.dataset.q; run(); });
+$("f").onsubmit = (e) => { e.preventDefault(); run(); };
+
+function scoreColor(s){ if (s == null) return "#9aa1ab"; if (s >= 75) return "#1f9d55"; if (s >= 50) return "#7cb342";
+  if (s >= 25) return "#f39c12"; return "#d64541"; }
+function pill(r, v){ const cls = v === "safe" ? "safe" : v === "not safe" ? "bad" : "unk";
+  const txt = v === "safe" ? "✓ " + LABELS[r] : v === "not safe" ? "✗ " + LABELS[r] : "? " + LABELS[r] + ": check the label";
+  return `<span class="pill ${cls}">${esc(txt)}</span>`; }
+
+async function run(qOverride){
+  const q = (qOverride ?? $("q").value).trim(); if (!q) return;
+  if (qOverride) $("q").value = qOverride;
+  $("go").disabled = true; $("status").textContent = "Checking…"; $("result").innerHTML = ""; $("others").innerHTML = "";
+  try {
+    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&r=${[...chosen].join(",")}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    render(data);
+  } catch (e) { $("status").innerHTML = `<span class="warn">Something went wrong: ${esc(e.message)}</span>`; }
+  $("go").disabled = false;
+}
+
+function render(d){
+  const warn = (d.warnings || []).map(w => `<div class="warn">${esc(w)}</div>`).join("");
+  const statusTxt = {candidate_set: "Best match below.", ambiguous: "A few products match closely; pick the right one below.",
+    low_confidence: "Not sure which product you mean; add a brand or size.", no_candidates: "No products found.",
+    found: "Found by barcode.", not_found: "Barcode not found."}[d.status] || "";
+  $("status").innerHTML = `${esc(statusTxt)} <span>(${d.seconds}s)</span>${warn}`;
+  if (!d.candidates.length) return;
+  $("result").innerHTML = productCard(d.candidates[0].product, d.restrictions);
+  wireAlts($("result"));
+  if (d.candidates.length > 1) {
+    $("others").innerHTML = `<h3>Other matches</h3>` + d.candidates.slice(1).map(c => {
+      const p = c.product, mp = p.model_predictions || {};
+      return `<div class="card" data-code="${esc(p.barcode)}"><b>${esc(p.product_name || "Unnamed")}</b>
+        <span class="meta"> · ${esc(p.brand || "")} · ${esc(p.barcode)}${mp.yuka_score != null ? " · Yuka " + Math.round(mp.yuka_score) : ""}</span></div>`;
+    }).join("");
+    $("others").querySelectorAll("[data-code]").forEach(el => el.onclick = () => run(el.dataset.code));
+  }
+}
+
+function productCard(p, restrictions){
+  const mp = p.model_predictions || {};
+  const ok = mp.status === "ok";
+  const yuka = ok ? mp.yuka_score : null;
+  const flags = ok ? mp.restriction_flags : {};
+  const shown = restrictions.length ? restrictions : [];
+  const verdict = !shown.length ? "" : shown.some(r => flags[r] === "not safe") ? `<span class="pill bad">Not for you</span>`
+    : shown.every(r => flags[r] === "safe") ? `<span class="pill safe">OK for you</span>` : `<span class="pill unk">Check the label</span>`;
+  const sc = p.scores || {}, n = p.nutrition_per_100g || {};
+  const facts = [
+    ["Food group", ok ? `${mp.food_group}${mp.food_group_source === "model" ? " (predicted)" : ""}` : "—"],
+    ["Yuka score", yuka != null ? `${Math.round(yuka)}/100${mp.yuka_source === "model" ? " (predicted)" : ""}` : "not available"],
+    ["Nutri-Score", (sc.nutriscore_grade || "—").toString().toUpperCase()], ["NOVA", sc.nova_group ?? "—"],
+    ["Sugar /100g", n.sugars_g != null ? n.sugars_g + " g" : "—"], ["Salt /100g", n.salt_g != null ? n.salt_g + " g" : "—"],
+  ].map(([k, v]) => `<div><span>${k}:</span> ${esc(v)}</div>`).join("");
+  const overrides = ok && mp.label_overrides && Object.keys(mp.label_overrides).length
+    ? `<div class="note">Label override: ${Object.entries(mp.label_overrides).map(([r, o]) => `${LABELS[r]} (label lists ${esc(o.label_tag)})`).join(", ")}</div>` : "";
+  const alts = ok ? (mp.healthier_alternatives || []) : [];
+  const altHtml = alts.length ? `<div class="alts">${alts.map(a => `<div class="alt" data-code="${esc(a.barcode)}">
+      <span class="s" style="color:${scoreColor(a.yuka_score)}">${Math.round(a.yuka_score)}</span>
+      <b>${esc(a.product_name)}</b><div class="meta">${esc(a.brand || "")}</div></div>`).join("")}</div>
+      <div class="note">Same subcategory (${esc((alts[0].matched_on || "").replace(/^en:/, "").replace(/-/g, " "))}), higher Yuka score${shown.length ? ", safe for your restrictions" : ""}.</div>`
+    : `<div class="note">${ok ? "No healthier substitute in the same subcategory." : "This product isn't in the model table, so no swaps."}</div>`;
+  const ingr = p.ingredients && p.ingredients.text ? `<details><summary>Ingredients</summary>${esc(p.ingredients.text)}</details>` : "";
+  return `<div class="card">
+    <div class="top">
+      ${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : ""}
+      <div><p class="name">${esc(p.product_name || "Unknown product")}</p>
+        <div class="meta">${esc(p.brand || "")} · ${esc(p.barcode || "")}${p.package && p.package.display_size ? " · " + esc(p.package.display_size) : ""}</div>
+        <div class="pills">${verdict}</div></div>
+      <div class="score"><b style="background:${scoreColor(yuka)}">${yuka != null ? Math.round(yuka) : "?"}</b><small>Yuka</small></div>
+    </div>
+    ${shown.length ? `<div class="pills">${shown.map(r => pill(r, flags[r])).join("")}</div>` : `<div class="note">Pick restrictions above to get a safe / not safe verdict.</div>`}
+    ${ok ? "" : `<div class="note warn">Not in the model table (${esc(mp.note || mp.status || "")})</div>`}
+    ${overrides}
+    <div class="facts">${facts}</div>
+    <h3>Healthier swaps</h3>${altHtml}
+    ${ingr}
+  </div>`;
+}
+function wireAlts(root){ root.querySelectorAll(".alt").forEach(el => el.onclick = () => run(el.dataset.code)); }
+</script>
+</body>
+</html>

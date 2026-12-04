@@ -89,7 +89,8 @@ def get_model_predictions_tool(barcode: Any, restrictions: list[str] | None = No
         "restriction_flags": {r: p["restrictions"][r] for r in (wanted or RESTRICTIONS)},
         "healthier_alternatives": [
             {"barcode": a["code"], "product_name": a["product_name"], "brand": a["brands"],
-             "yuka_score": a["yuka_score"]}
+             "yuka_score": a["yuka_score"], "matched_on": a.get("matched_on"),
+             "restriction_flags": {r: a["restrictions"][r] for r in wanted}}
             for a in db.alternatives(p["code"], wanted, n=alternatives)
         ],
         "how_to_read": ("'unknown' means the model was not confident enough: tell the user to check the label. "
