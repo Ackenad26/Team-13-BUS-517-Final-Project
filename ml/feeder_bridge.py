@@ -125,15 +125,51 @@ LABEL_TAG_RULES = {
 }
 
 
+DIETS = ("vegan", "vegetarian", "pescetarian")
+
+
 def _label_not_safe(product_data: dict[str, Any]) -> dict[str, str]:
-    """Restrictions the live label rules out ("contains" or "may contain"), with the tag as evidence."""
+    """Restrictions the live label rules out, with the tag as evidence. Allergies follow "contains" and
+    "may contain"; diets follow only what is in the product ("may contain milk" doesn't make it non-vegan)."""
     allergens = product_data.get("allergens") or {}
-    tags = list(allergens.get("declared_tags") or []) + list(allergens.get("may_contain_tags") or [])
+    declared = [str(t).lower() for t in allergens.get("declared_tags") or []]
+    may = [str(t).lower() for t in allergens.get("may_contain_tags") or []]
     out: dict[str, str] = {}
-    for tag in tags:
-        for r in LABEL_TAG_RULES.get(str(tag).lower(), []):
+    for tag in declared + may:
+        for r in LABEL_TAG_RULES.get(tag, []):
+            if r in DIETS and tag not in declared:
+                continue
             out.setdefault(r, tag)
     return out
+
+
+def _diet_rule_overrides(product_data: dict[str, Any], mp: dict[str, Any]) -> dict[str, Any]:
+    """Apply the diet rules (product name, full ingredient list) on top of the model table's flags.
+    Returns {target: {"model_said", "rule_said", "reason"}} for every flag changed."""
+    from ml import live_rules as R
+    name = product_data.get("product_name") or mp.get("product_name") or ""
+    ing = (product_data.get("ingredients") or {}).get("text") or ""
+    flags = mp["restriction_flags"]
+    animal_in_list = bool(R.clean(ing).strip()) and (
+        any(k in R.allergen_hits(R.clean(ing)) for k in ("dairy", "egg", "fish", "shellfish"))
+        or R.RE_MEAT.search(R.clean(ing)) is not None)
+    decided: dict[str, tuple[int, str]] = {}
+    name_rules = R.name_diet_rules(name)
+    for t, (v, why, strong) in name_rules.items():
+        if strong:
+            decided[t] = (v, why)
+    for t, v in R.diet_from_ingredients(name, ing).items():
+        decided.setdefault(t, (v, "no animal ingredient in the ingredient list"))
+    if not animal_in_list:
+        for t, (v, why, strong) in name_rules.items():
+            decided.setdefault(t, (v, why))
+    changed = {}
+    for t, (v, why) in decided.items():
+        val = "safe" if v else "not safe"
+        if t in flags and flags[t] != val:
+            changed[t] = {"model_said": flags[t], "rule_said": val, "reason": why}
+            flags[t] = val
+    return changed
 
 
 def add_model_predictions(product_data: dict[str, Any], restrictions: list[str] | None = None) -> dict[str, Any]:
@@ -145,6 +181,7 @@ def add_model_predictions(product_data: dict[str, Any], restrictions: list[str] 
     barcode = product_data.get("barcode") or product_data.get("requested_barcode")
     mp = get_model_predictions_tool(barcode, restrictions)
     if mp.get("status") == "ok":
+        mp["rule_overrides"] = _diet_rule_overrides(product_data, mp)
         overrides = {}
         for r, tag in _label_not_safe(product_data).items():
             if r in mp["restriction_flags"] and mp["restriction_flags"][r] != "not safe":

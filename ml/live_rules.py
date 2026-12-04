@@ -66,6 +66,29 @@ RE_ANIMAL_EXTRA = re.compile(r'\b(honey|beeswax|carmine|carminic|cochineal|shell
 RE_TRACES = re.compile(r'(may contain|traces? of|made (in|on) (a )?(facility|equipment|line)|produced in a|processed in a|manufactured (in|on)).*$')
 
 
+# Marc (2026-12-04): gummy bears (e.g. Haribo Goldbears) are not vegan (gelatin), Oreos are.
+# Name rules for products whose ingredient list is missing or too short to tell.
+RE_GELATIN_CANDY = re.compile(r'\b(gumm(y|i|ies)\w*|gold ?bears?|goldb(a|ae|\u00e4)ren|marshmallows?|jelly bab(y|ies))\b')
+RE_OREO = re.compile(r'\boreos?\b')
+RE_OREO_MILK = re.compile(r'fudge|covered|dipped|coated|white chocolate|milk|cheesecake|ice cream|cone|mcflurry|cake|pie|crumbs? cream|yog[h]?urt|bites? bark')
+RE_PLANT_NAME = re.compile(r'vegan|plant[- ]based|vegetarian|gelatine?[- ]free|veggie')
+
+
+def name_diet_rules(name):
+    """{target: (1 safe | 0 not safe, reason, strong)} from the product name alone.
+    strong=True: overrides an ingredient list (which may be partial); False: only fills a gap."""
+    nm = (name or '').lower()
+    if RE_PLANT_NAME.search(nm):
+        return {}
+    if RE_GELATIN_CANDY.search(nm):
+        why = 'gummy candy / marshmallow: made with gelatin unless labelled vegan'
+        return {t: (0, why, True) for t in ('vegan', 'vegetarian', 'pescetarian')}
+    if RE_OREO.search(nm) and not RE_OREO_MILK.search(nm):
+        why = 'Oreo cookies have no animal ingredient'
+        return {t: (1, why, False) for t in ('vegan', 'vegetarian', 'pescetarian')}
+    return {}
+
+
 def diet_from_ingredients(name, ing):
     """{'vegan'|'vegetarian'|'pescetarian': 1} when the ingredient list has no ingredient that rules them out;
     {} when it can't tell (no list, or an animal ingredient is named)."""

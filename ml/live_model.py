@@ -174,8 +174,16 @@ class LiveModels:
         for k in in_ing:        # diets follow what is IN the product, not "may contain" warnings
             for dt in R.ALLERGEN_DIETS.get(k, []):
                 forced.setdefault(dt, (0, f"contains {k.replace('_', ' ')}"))
+        name_rules = R.name_diet_rules(name)
+        for k, (v, why, strong) in name_rules.items():
+            if strong:
+                forced[k] = (v, why)
         for k, v in R.diet_from_ingredients(name, ingredients).items():
             forced.setdefault(k, (v, "no animal ingredient in the ingredient list"))
+        for k, (v, why, strong) in name_rules.items():
+            if not strong and not (k in R.ALLERGEN_DIETS.get('dairy', []) and 'dairy' in in_ing) \
+                    and not (k in R.ALLERGEN_DIETS.get('egg', []) and 'egg' in in_ing):
+                forced.setdefault(k, (v, why))
         for k, v in R.hard_rules(name, ing).items():
             forced[k] = (v, "'vegan' in the product name" if v else "contains fish oil")
         if not ing.strip():     # no ingredient list: only what the warning / name rules say
