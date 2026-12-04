@@ -160,6 +160,23 @@ OFF_NUT = {"calories_kcal": "energy-kcal_100g", "fat_g": "fat_100g", "saturated_
            "protein_g": "proteins_100g", "salt_g": "salt_100g"}
 
 
+def _best_ingredients(db_text: str | None, page_text: str | None) -> str | None:
+    if ingredients_usable(db_text):
+        return db_text
+    return page_text or repair_ingredients(db_text) or db_text
+
+
+def _repaired_page(product: dict) -> dict | None:
+    """The database's own ingredient list with its typos fixed, in the shape of a store page."""
+    fixed = repair_ingredients((product.get("ingredients") or {}).get("text"))
+    if not fixed:
+        return None
+    al = product.get("allergens") or {}
+    warn = " ".join(x for x in (al.get("declared_text"), al.get("may_contain_text")) if x)
+    return {"ingredients": fixed, "warning": warn, "store": "Open Food Facts", "url": None,
+            "label": "the Open Food Facts ingredient list (typos fixed)"}
+
+
 def _page_from_off(product: dict, page: dict | None) -> dict:
     """What the live models need, from an Open Food Facts record; gaps filled from the store page."""
     page = page or {}
@@ -167,7 +184,7 @@ def _page_from_off(product: dict, page: dict | None) -> dict:
     nut = {v: (product.get("nutrition_per_100g") or {}).get(k) for k, v in OFF_NUT.items()}
     nut = {k: v for k, v in nut.items() if v is not None}
     return {"name": product.get("product_name") or page.get("name"), "brand": product.get("brand") or page.get("brand"),
-            "ingredients": (product.get("ingredients") or {}).get("text") or page.get("ingredients"),
+            "ingredients": _best_ingredients((product.get("ingredients") or {}).get("text"), page.get("ingredients")),
             "warning": " ".join(x for x in (al.get("declared_text"), al.get("may_contain_text"), page.get("warning")) if x),
             "nutrients_100g": nut or page.get("nutrients_100g") or {}}
 
@@ -183,6 +200,86 @@ def _apply_live(product: dict, page_like: dict, wanted: list[str]) -> None:
             mp["restriction_flags"][r] = "not safe"
     mp["label_overrides"] = overrides
     product["model_predictions"] = mp
+
+
+_WORD = re.compile(r"[^\W\d_]+")
+
+
+def ingredients_usable(text: str | None) -> bool:
+    """True if an ingredient list can be trusted for the diet / allergy rules: an English list of 3+ items
+    whose words the models know. Missing, one-line or garbled lists (OCR errors like "pótasshum",
+    another language) are not usable, so the retailer's list is fetched instead."""
+    s = (text or "").strip()
+    if len(s) < 15 or len(re.findall(r"[,;]", s)) < 2:
+        return False
+    from ml.feeder_bridge import _live
+    vocab = _live().diet_feat.ni
+    words = [w.lower() for w in _WORD.findall(s) if len(w) > 1]
+    if not words or any(any(ord(c) > 127 for c in w) for w in words):
+        return False
+    return sum(w in vocab for w in words) / len(words) >= 0.85
+
+
+def repair_ingredients(text: str | None) -> str | None:
+    """Fix OCR typos in an English ingredient list ("ašpartame, pótasshum benzoate" -> "aspartame, potassium
+    benzoate"): accents are dropped, then a word the models don't know is replaced by the closest known word.
+    Returns the fixed list if it is now usable, else None (another language or too garbled)."""
+    import difflib
+    import unicodedata
+    s = (text or "").strip()
+    if not s:
+        return None
+    from ml.feeder_bridge import _live
+    vocab = _live().diet_feat.ni
+    words = sorted({w for w in vocab if " " not in w and len(w) > 3})
+
+    def fix(m):
+        w = m.group(0)
+        plain = unicodedata.normalize("NFKD", w).encode("ascii", "ignore").decode()
+        low = plain.lower()
+        if len(low) > 3 and low not in vocab:
+            best = difflib.get_close_matches(low, words, n=1, cutoff=0.8)
+            if best:
+                low = best[0]
+        return low.capitalize() if w[:1].isupper() else low
+    fixed = _WORD.sub(fix, s)
+    return fixed if ingredients_usable(fixed) else None
+
+
+def use_retailer_ingredients(product: dict, page: dict, wanted: list[str]) -> None:
+    """The database has no usable ingredient list: answer the diet / allergy flags from the retailer's.
+    Rule-based answers from the retailer list (an allergen in the list or in its "Contains" line, an animal
+    ingredient, a full plant-only list) replace the table's; the model's guesses only fill "check the label".
+    An allergen the Open Food Facts label declares stays "not safe"."""
+    from ml.feeder_bridge import _label_not_safe, _live
+    mp = product.get("model_predictions") or {}
+    if mp.get("status") != "ok":
+        return
+    name = " ".join(x for x in (product.get("brand") or page.get("brand"), product.get("product_name") or page.get("name")) if x)
+    live = _live().flags(name, page.get("ingredients") or "", page.get("warning") or "")
+    label = _label_not_safe(product)
+    store = page.get("store") or "retailer"
+    src = page.get("label") or f"the {store} ingredient list"
+    flags = mp["restriction_flags"]
+    reasons = mp.setdefault("restriction_reasons", {}) or {}
+    mp["restriction_reasons"] = reasons
+    changed = {}
+    for r in list(flags):
+        verdict, why = live[r]
+        from_rule = not why.startswith("model")
+        if r in label or verdict == "unknown" or verdict == flags[r]:
+            if verdict == flags[r] and from_rule:
+                reasons[r] = f"{why}, from {src}"
+            continue
+        if from_rule or flags[r] == "unknown":
+            changed[r] = {"model_said": flags[r], "page_said": verdict, "reason": why}
+            flags[r] = verdict
+            reasons[r] = f"{why}, from {src}"
+    mp["retailer_overrides"] = changed
+    product["ingredients"] = {**(product.get("ingredients") or {}), "text": page["ingredients"], "source": page.get("url")}
+    if page.get("warning") and not product.get("allergen_warning"):
+        product["allergen_warning"] = page["warning"]
+    product["ingredients_from"] = {"store": store, "url": page.get("url")}
 
 
 def _has_facts(page: dict | None) -> bool:
@@ -231,6 +328,9 @@ def search(query: str, restrictions: list[str]) -> dict:
             add_model_predictions(product, wanted)
             if product["model_predictions"].get("status") != "ok":
                 _apply_live(product, _page_from_off(product, page), wanted)
+                if page and page.get("ingredients") and _best_ingredients((product.get("ingredients") or {}).get("text"), page["ingredients"]) == page["ingredients"]:
+                    product["ingredients"] = {"text": page["ingredients"], "source": page.get("url")}
+                    product["ingredients_from"] = {"store": page.get("store"), "url": page.get("url")}
                 out["warnings"].append("In Open Food Facts but not in the model table: food group, health score and "
                                        "flags are predicted live from its ingredients and nutrition.")
             out["status"] = "found"
@@ -247,6 +347,14 @@ def search(query: str, restrictions: list[str]) -> dict:
             out["status"] = "not_found"
             if off_missing and page is not None:
                 out["warnings"].append("Not in Open Food Facts, and the store page didn't show ingredients or nutrition to predict from.")
+        if out["status"] == "found" and product["model_predictions"].get("status") == "ok" \
+                and not ingredients_usable((product.get("ingredients") or {}).get("text")):
+            # 3) the database has no usable ingredient list: use the store page's (when a link was given),
+            #    else the database's own list with its typos fixed. (Looking a barcode up on Target / Walmart
+            #    is not possible: their search pages answer scripts with a robot check.)
+            shop = page if (page or {}).get("ingredients") else _repaired_page(product)
+            if shop:
+                use_retailer_ingredients(product, shop, wanted)
         out["candidates"].append({"rank": 1, "confidence": "barcode", "product": product})
     else:
         out["mode"] = "name"
@@ -288,6 +396,12 @@ def search(query: str, restrictions: list[str]) -> dict:
                                            "showing the closest US matches from the model table first.")
             rest = [c for c in out["candidates"] if c not in covered]
             out["candidates"] = covered + rest
+            top = out["candidates"][0]["product"] if out["candidates"] else None
+            if top and top.get("barcode") and top["model_predictions"].get("status") == "ok" and not _has_facts(page) \
+                    and not ingredients_usable((top.get("ingredients") or {}).get("text")):
+                shop = _repaired_page(top)
+                if shop:
+                    use_retailer_ingredients(top, shop, wanted)
         else:
             for i, product in enumerate(_offline_name_search(query), 1):
                 add_model_predictions(product, wanted)
@@ -369,6 +483,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, body, "application/json")
             except Exception as exc:
                 self._send(500, json.dumps({"error": str(exc)}).encode(), "application/json")
+        elif url.path in ("/terms", "/terms.html"):
+            with open(os.path.join(ROOT, "demo", "terms.html"), "rb") as f:
+                self._send(200, f.read(), "text/html; charset=utf-8")
         elif url.path in ("/app", "/app/", "/app.html"):
             with open(os.path.join(ROOT, "demo", "app.html"), "rb") as f:
                 self._send(200, f.read(), "text/html; charset=utf-8")
@@ -397,7 +514,7 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> None:
     port = int(os.environ.get("PORT", "8000"))
     print("Loading model table (about 8 s)...", flush=True)
-    t = time.time(); _db(); print(f"Ready in {time.time()-t:.1f} s.", flush=True)
+    t = time.time(); _db(); __import__("ml.feeder_bridge", fromlist=["_live"])._live(); print(f"Ready in {time.time()-t:.1f} s.", flush=True)
     if FEEDER_IMPORT_ERROR:
         print(f"Note: live feeder unavailable ({FEEDER_IMPORT_ERROR}). Offline mode.")
     # LB_PHONE=1 also serves the app to phones on the same Wi-Fi

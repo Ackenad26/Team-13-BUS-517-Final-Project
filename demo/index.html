@@ -69,6 +69,8 @@
   .others .card { padding: 12px 16px; cursor: pointer; }
   .others .card:hover { border-color: var(--green); }
   footer { max-width: 960px; margin: 0 auto; padding: 0 16px 32px; font-size: 14px; color: var(--muted); }
+  footer .terms { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  footer .terms a { color: var(--green); font-weight: 600; }
   @media (max-width: 560px) { .top { flex-wrap: wrap; } .score { margin-left: 0; } header img { height: 64px; }
     .row { flex-direction: column; } }
 </style>
@@ -99,7 +101,8 @@
 </main>
 <footer>Product facts come from Open Food Facts, or from the store page when a product isn't there. Food group, health score,
   diet and allergy flags and swaps come from Group 13's models. "Check the label" means the model wasn't sure.
-  Lucky Bite is a heads-up, not a guarantee: with a serious allergy, always read the package.</footer>
+  Lucky Bite is a heads-up, not a guarantee: with a serious allergy, always read the package.
+  <div class="terms"><a href="/terms">Terms of use</a></div></footer>
 <script>
 const LABELS = {vegan:"Vegan", vegetarian:"Vegetarian", pescetarian:"Pescetarian", dairy:"Dairy-free",
   gluten:"Gluten-free", soy:"Soy-free", egg:"Egg-free", tree_nut:"Tree-nut-free", peanut:"Peanut-free",
