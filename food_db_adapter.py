@@ -1389,7 +1389,7 @@ def find_alternative_candidates(
             response = requests.get(
                 SEARCH_URL,
                 params={
-                    "q": f'categories_tags:"{safe_category}"',
+                    "q": f'categories:"{safe_category}"',
                     "page_size": min(max(limit * 6, 20), 50),
                     "fields": fields,
                 },

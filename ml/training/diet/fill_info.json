@@ -1,0 +1,220 @@
+{
+ "vegan": {
+  "missing": 216985,
+  "filled_safe": 5732,
+  "filled_not_safe": 210294,
+  "unknown": 959,
+  "t_safe": 0.96,
+  "t_notsafe": 0.372,
+  "n_estimators": 102,
+  "after_rules": {
+   "missing": 216985,
+   "filled_safe": 5732,
+   "filled_not_safe": 53759,
+   "unknown": 157494,
+   "changed_to_unknown": 156535,
+   "matched_by_us": 132640
+  }
+ },
+ "vegetarian": {
+  "missing": 353843,
+  "filled_safe": 239463,
+  "filled_not_safe": 54583,
+  "unknown": 59797,
+  "t_safe": 0.9279999999999999,
+  "t_notsafe": 0.39799999999999996,
+  "n_estimators": 112,
+  "after_rules": {
+   "missing": 353843,
+   "filled_safe": 239463,
+   "filled_not_safe": 21715,
+   "unknown": 92665,
+   "changed_to_unknown": 32868,
+   "matched_by_us": 131846
+  }
+ },
+ "pescetarian": {
+  "missing": 353905,
+  "filled_safe": 340492,
+  "filled_not_safe": 8556,
+  "unknown": 4857,
+  "t_safe": 0.9744569230769231,
+  "t_notsafe": 0.2,
+  "n_estimators": 143,
+  "after_rules": {
+   "missing": 353905,
+   "filled_safe": 340492,
+   "filled_not_safe": 8208,
+   "unknown": 5205,
+   "changed_to_unknown": 348,
+   "matched_by_us": 131866
+  }
+ },
+ "dairy": {
+  "missing": 167845,
+  "filled_safe": 165951,
+  "filled_not_safe": 212,
+  "unknown": 1682,
+  "t_safe": 0.978,
+  "t_notsafe": 0.3,
+  "n_estimators": 152,
+  "after_rules": {
+   "missing": 167845,
+   "filled_safe": 123287,
+   "filled_not_safe": 371,
+   "unknown": 44187,
+   "changed_to_unknown": 43607,
+   "matched_by_us": 123284
+  }
+ },
+ "gluten": {
+  "missing": 142808,
+  "filled_safe": 142460,
+  "filled_not_safe": 44,
+  "unknown": 304,
+  "t_safe": 0.9259999999999999,
+  "t_notsafe": 0.4680000000000001,
+  "n_estimators": 132,
+  "after_rules": {
+   "missing": 142808,
+   "filled_safe": 104822,
+   "filled_not_safe": 147,
+   "unknown": 37839,
+   "changed_to_unknown": 37592,
+   "matched_by_us": 102055
+  }
+ },
+ "soy": {
+  "missing": 143495,
+  "filled_safe": 143424,
+  "filled_not_safe": 42,
+  "unknown": 29,
+  "t_safe": 0.9440507692307692,
+  "t_notsafe": 0.364,
+  "n_estimators": 131,
+  "after_rules": {
+   "missing": 143495,
+   "filled_safe": 102078,
+   "filled_not_safe": 55,
+   "unknown": 41362,
+   "changed_to_unknown": 41342,
+   "matched_by_us": 102074
+  }
+ },
+ "egg": {
+  "missing": 180276,
+  "filled_safe": 180255,
+  "filled_not_safe": 10,
+  "unknown": 11,
+  "t_safe": 0.9569646153846154,
+  "t_notsafe": 0.43999999999999995,
+  "n_estimators": 159,
+  "after_rules": {
+   "missing": 180276,
+   "filled_safe": 131161,
+   "filled_not_safe": 20,
+   "unknown": 49095,
+   "changed_to_unknown": 49087,
+   "matched_by_us": 131001
+  }
+ },
+ "tree_nut": {
+  "missing": 168064,
+  "filled_safe": 167900,
+  "filled_not_safe": 29,
+  "unknown": 135,
+  "t_safe": 0.9832184615384616,
+  "t_notsafe": 0.322,
+  "n_estimators": 142,
+  "after_rules": {
+   "missing": 168064,
+   "filled_safe": 121796,
+   "filled_not_safe": 46,
+   "unknown": 46222,
+   "changed_to_unknown": 46128,
+   "matched_by_us": 121791
+  }
+ },
+ "peanut": {
+  "missing": 175672,
+  "filled_safe": 175637,
+  "filled_not_safe": 21,
+  "unknown": 14,
+  "t_safe": 0.8280000000000001,
+  "t_notsafe": 0.356,
+  "n_estimators": 151,
+  "after_rules": {
+   "missing": 175672,
+   "filled_safe": 127233,
+   "filled_not_safe": 31,
+   "unknown": 48408,
+   "changed_to_unknown": 48399,
+   "matched_by_us": 127198
+  }
+ },
+ "sesame": {
+  "missing": 175982,
+  "filled_safe": 175979,
+  "filled_not_safe": 3,
+  "unknown": 0,
+  "t_safe": 0.7752692307692308,
+  "t_notsafe": 0.386,
+  "n_estimators": 161,
+  "after_rules": {
+   "missing": 175982,
+   "filled_safe": 127694,
+   "filled_not_safe": 5,
+   "unknown": 48283,
+   "changed_to_unknown": 48283,
+   "matched_by_us": 127696
+  }
+ },
+ "fish": {
+  "missing": 181212,
+  "filled_safe": 181123,
+  "filled_not_safe": 5,
+  "unknown": 84,
+  "t_safe": 0.9825584615384615,
+  "t_notsafe": 0.5499999999999999,
+  "n_estimators": 89,
+  "after_rules": {
+   "missing": 181212,
+   "filled_safe": 131931,
+   "filled_not_safe": 72,
+   "unknown": 49209,
+   "changed_to_unknown": 49150,
+   "matched_by_us": 131153
+  }
+ },
+ "shellfish": {
+  "missing": 182563,
+  "filled_safe": 182434,
+  "filled_not_safe": 1,
+  "unknown": 128,
+  "t_safe": 0.9929446153846154,
+  "t_notsafe": 0.49800000000000005,
+  "n_estimators": 95,
+  "after_rules": {
+   "missing": 182563,
+   "filled_safe": 132968,
+   "filled_not_safe": 10,
+   "unknown": 49585,
+   "changed_to_unknown": 49508,
+   "matched_by_us": 132132
+  }
+ },
+ "_cv_diet_rule_test_cost_per_1000": {
+  "vegan": {
+   "before": 8.95,
+   "after": 9.35
+  },
+  "vegetarian": {
+   "before": 7.68,
+   "after": 8.47
+  },
+  "pescetarian": {
+   "before": 4.98,
+   "after": 5.33
+  }
+ }
+}

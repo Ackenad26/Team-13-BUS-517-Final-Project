@@ -1,0 +1,622 @@
+{
+ "ridge": {
+  "folds": 5,
+  "params": [
+   {
+    "alpha": 3.0
+   },
+   {
+    "alpha": 3.0
+   },
+   {
+    "alpha": 3.0
+   },
+   {
+    "alpha": 3.0
+   },
+   {
+    "alpha": 3.0
+   }
+  ],
+  "secs": [
+   80.738,
+   1.365
+  ],
+  "train_mae": [
+   3.356,
+   0.012
+  ],
+  "val_mae": [
+   4.048,
+   0.05
+  ],
+  "test_mae": [
+   4.052,
+   0.046
+  ],
+  "test_masked_mae": [
+   5.443,
+   0.031
+  ],
+  "test_band_acc": [
+   0.843,
+   0.002
+  ],
+  "test_masked_band_acc": [
+   0.788,
+   0.002
+  ],
+  "lambda": [
+   1.074,
+   0.031
+  ],
+  "te_cost_per_1000": [
+   93.49,
+   0.967
+  ],
+  "te_answered": [
+   0.665,
+   0.013
+  ],
+  "te_mae_answered": [
+   4.723,
+   0.053
+  ],
+  "te_band_acc_answered": [
+   0.925,
+   0.001
+  ],
+  "te_better_band_errors_per_1000": [
+   15.234,
+   1.113
+  ],
+  "te_worse_band_errors_per_1000": [
+   34.624,
+   1.335
+  ],
+  "te_answer_all_cost_per_1000": [
+   121.342,
+   1.099
+  ],
+  "te_raw_mae": [
+   4.052,
+   0.046
+  ],
+  "tem_cost_per_1000": [
+   117.381,
+   0.683
+  ],
+  "tem_answered": [
+   0.511,
+   0.014
+  ],
+  "tem_mae_answered": [
+   6.328,
+   0.061
+  ],
+  "tem_band_acc_answered": [
+   0.898,
+   0.002
+  ],
+  "tem_better_band_errors_per_1000": [
+   13.495,
+   0.748
+  ],
+  "tem_worse_band_errors_per_1000": [
+   38.572,
+   2.145
+  ],
+  "tem_answer_all_cost_per_1000": [
+   159.615,
+   0.752
+  ],
+  "tem_raw_mae": [
+   5.443,
+   0.031
+  ]
+ },
+ "tree": {
+  "folds": 5,
+  "params": [
+   {
+    "max_depth": 30,
+    "min_samples_leaf": 10
+   },
+   {
+    "max_depth": 30,
+    "min_samples_leaf": 10
+   },
+   {
+    "max_depth": 30,
+    "min_samples_leaf": 10
+   },
+   {
+    "max_depth": 30,
+    "min_samples_leaf": 10
+   },
+   {
+    "max_depth": 30,
+    "min_samples_leaf": 10
+   }
+  ],
+  "secs": [
+   214.589,
+   13.261
+  ],
+  "train_mae": [
+   2.65,
+   0.043
+  ],
+  "val_mae": [
+   4.863,
+   0.093
+  ],
+  "test_mae": [
+   4.86,
+   0.098
+  ],
+  "test_masked_mae": [
+   7.277,
+   0.092
+  ],
+  "test_band_acc": [
+   0.818,
+   0.003
+  ],
+  "test_masked_band_acc": [
+   0.73,
+   0.003
+  ],
+  "lambda": [
+   1.062,
+   0.049
+  ],
+  "te_cost_per_1000": [
+   104.337,
+   1.004
+  ],
+  "te_answered": [
+   0.575,
+   0.018
+  ],
+  "te_mae_answered": [
+   4.477,
+   0.096
+  ],
+  "te_band_acc_answered": [
+   0.917,
+   0.004
+  ],
+  "te_better_band_errors_per_1000": [
+   14.899,
+   1.097
+  ],
+  "te_worse_band_errors_per_1000": [
+   32.679,
+   2.506
+  ],
+  "te_answer_all_cost_per_1000": [
+   146.91,
+   2.191
+  ],
+  "te_raw_mae": [
+   4.86,
+   0.098
+  ],
+  "tem_cost_per_1000": [
+   133.524,
+   0.286
+  ],
+  "tem_answered": [
+   0.3,
+   0.021
+  ],
+  "tem_mae_answered": [
+   5.907,
+   0.107
+  ],
+  "tem_band_acc_answered": [
+   0.887,
+   0.004
+  ],
+  "tem_better_band_errors_per_1000": [
+   10.566,
+   1.393
+  ],
+  "tem_worse_band_errors_per_1000": [
+   23.33,
+   2.452
+  ],
+  "tem_answer_all_cost_per_1000": [
+   217.505,
+   2.734
+  ],
+  "tem_raw_mae": [
+   7.277,
+   0.092
+  ]
+ },
+ "rf": {
+  "folds": 5,
+  "params": [
+   {
+    "n_estimators": 40,
+    "max_features": 0.1,
+    "min_samples_leaf": 3,
+    "max_samples": 0.5
+   },
+   {
+    "n_estimators": 40,
+    "max_features": 0.1,
+    "min_samples_leaf": 3,
+    "max_samples": 0.5
+   },
+   {
+    "n_estimators": 40,
+    "max_features": 0.1,
+    "min_samples_leaf": 3,
+    "max_samples": 0.5
+   },
+   {
+    "n_estimators": 40,
+    "max_features": 0.1,
+    "min_samples_leaf": 3,
+    "max_samples": 0.5
+   },
+   {
+    "n_estimators": 40,
+    "max_features": 0.1,
+    "min_samples_leaf": 3,
+    "max_samples": 0.5
+   }
+  ],
+  "secs": [
+   108.55,
+   5.622
+  ],
+  "train_mae": [
+   2.342,
+   0.035
+  ],
+  "val_mae": [
+   3.891,
+   0.071
+  ],
+  "test_mae": [
+   3.891,
+   0.063
+  ],
+  "test_masked_mae": [
+   5.568,
+   0.07
+  ],
+  "test_band_acc": [
+   0.851,
+   0.001
+  ],
+  "test_masked_band_acc": [
+   0.791,
+   0.002
+  ],
+  "lambda": [
+   1.087,
+   0.025
+  ],
+  "te_cost_per_1000": [
+   82.575,
+   0.728
+  ],
+  "te_answered": [
+   0.664,
+   0.01
+  ],
+  "te_mae_answered": [
+   3.765,
+   0.07
+  ],
+  "te_band_acc_answered": [
+   0.944,
+   0.002
+  ],
+  "te_better_band_errors_per_1000": [
+   9.099,
+   0.732
+  ],
+  "te_worse_band_errors_per_1000": [
+   27.881,
+   1.193
+  ],
+  "te_answer_all_cost_per_1000": [
+   115.642,
+   1.903
+  ],
+  "te_raw_mae": [
+   3.891,
+   0.063
+  ],
+  "tem_cost_per_1000": [
+   111.613,
+   0.865
+  ],
+  "tem_answered": [
+   0.493,
+   0.01
+  ],
+  "tem_mae_answered": [
+   5.081,
+   0.102
+  ],
+  "tem_band_acc_answered": [
+   0.916,
+   0.003
+  ],
+  "tem_better_band_errors_per_1000": [
+   12.267,
+   0.832
+  ],
+  "tem_worse_band_errors_per_1000": [
+   28.961,
+   1.729
+  ],
+  "tem_answer_all_cost_per_1000": [
+   161.873,
+   2.293
+  ],
+  "tem_raw_mae": [
+   5.568,
+   0.07
+  ]
+ },
+ "lgbm": {
+  "folds": 5,
+  "params": [
+   {
+    "best_iteration": 250,
+    "learning_rate": 0.25,
+    "num_leaves": 63,
+    "max_rounds": 250
+   },
+   {
+    "best_iteration": 250,
+    "learning_rate": 0.25,
+    "num_leaves": 63,
+    "max_rounds": 250
+   },
+   {
+    "best_iteration": 250,
+    "learning_rate": 0.25,
+    "num_leaves": 63,
+    "max_rounds": 250
+   },
+   {
+    "best_iteration": 250,
+    "learning_rate": 0.25,
+    "num_leaves": 63,
+    "max_rounds": 250
+   },
+   {
+    "best_iteration": 250,
+    "learning_rate": 0.25,
+    "num_leaves": 63,
+    "max_rounds": 250
+   }
+  ],
+  "secs": [
+   955.761,
+   534.384
+  ],
+  "train_mae": [
+   2.293,
+   0.066
+  ],
+  "val_mae": [
+   3.097,
+   0.076
+  ],
+  "test_mae": [
+   3.101,
+   0.042
+  ],
+  "test_masked_mae": [
+   4.571,
+   0.039
+  ],
+  "test_band_acc": [
+   0.877,
+   0.001
+  ],
+  "test_masked_band_acc": [
+   0.819,
+   0.002
+  ],
+  "lambda": [
+   1.062,
+   0.031
+  ],
+  "te_cost_per_1000": [
+   74.736,
+   0.872
+  ],
+  "te_answered": [
+   0.759,
+   0.004
+  ],
+  "te_mae_answered": [
+   3.558,
+   0.067
+  ],
+  "te_band_acc_answered": [
+   0.942,
+   0.002
+  ],
+  "te_better_band_errors_per_1000": [
+   12.887,
+   0.528
+  ],
+  "te_worse_band_errors_per_1000": [
+   31.324,
+   1.267
+  ],
+  "te_answer_all_cost_per_1000": [
+   94.821,
+   1.02
+  ],
+  "te_raw_mae": [
+   3.101,
+   0.042
+  ],
+  "tem_cost_per_1000": [
+   104.651,
+   0.785
+  ],
+  "tem_answered": [
+   0.61,
+   0.005
+  ],
+  "tem_mae_answered": [
+   5.156,
+   0.047
+  ],
+  "tem_band_acc_answered": [
+   0.912,
+   0.002
+  ],
+  "tem_better_band_errors_per_1000": [
+   15.577,
+   0.499
+  ],
+  "tem_worse_band_errors_per_1000": [
+   38.371,
+   1.442
+  ],
+  "tem_answer_all_cost_per_1000": [
+   138.967,
+   1.102
+  ],
+  "tem_raw_mae": [
+   4.571,
+   0.039
+  ]
+ },
+ "mlp": {
+  "folds": 5,
+  "params": [
+   {
+    "hidden": 256,
+    "best_epoch": 4
+   },
+   {
+    "hidden": 256,
+    "best_epoch": 4
+   },
+   {
+    "hidden": 256,
+    "best_epoch": 4
+   },
+   {
+    "hidden": 256,
+    "best_epoch": 4
+   },
+   {
+    "hidden": 256,
+    "best_epoch": 4
+   }
+  ],
+  "secs": [
+   2642.014,
+   184.603
+  ],
+  "train_mae": [
+   1.977,
+   0.057
+  ],
+  "val_mae": [
+   2.873,
+   0.055
+  ],
+  "test_mae": [
+   2.875,
+   0.035
+  ],
+  "test_masked_mae": [
+   4.039,
+   0.089
+  ],
+  "test_band_acc": [
+   0.884,
+   0.002
+  ],
+  "test_masked_band_acc": [
+   0.838,
+   0.002
+  ],
+  "lambda": [
+   1.114,
+   0.049
+  ],
+  "te_cost_per_1000": [
+   69.426,
+   0.903
+  ],
+  "te_answered": [
+   0.772,
+   0.01
+  ],
+  "te_mae_answered": [
+   3.339,
+   0.107
+  ],
+  "te_band_acc_answered": [
+   0.948,
+   0.002
+  ],
+  "te_better_band_errors_per_1000": [
+   11.102,
+   2.154
+  ],
+  "te_worse_band_errors_per_1000": [
+   29.318,
+   1.621
+  ],
+  "te_answer_all_cost_per_1000": [
+   88.608,
+   1.634
+  ],
+  "te_raw_mae": [
+   2.875,
+   0.035
+  ],
+  "tem_cost_per_1000": [
+   94.629,
+   0.978
+  ],
+  "tem_answered": [
+   0.656,
+   0.022
+  ],
+  "tem_mae_answered": [
+   4.709,
+   0.161
+  ],
+  "tem_band_acc_answered": [
+   0.924,
+   0.004
+  ],
+  "tem_better_band_errors_per_1000": [
+   13.943,
+   1.025
+  ],
+  "tem_worse_band_errors_per_1000": [
+   36.056,
+   5.061
+  ],
+  "tem_answer_all_cost_per_1000": [
+   123.696,
+   0.953
+  ],
+  "tem_raw_mae": [
+   4.039,
+   0.089
+  ]
+ }
+}

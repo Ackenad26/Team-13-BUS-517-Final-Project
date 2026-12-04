@@ -1,0 +1,170 @@
+{
+ "vegan": {
+  "t_safe": 0.8400000000000001,
+  "t_notsafe": 0.08,
+  "iters": 400,
+  "test_cost_per_1000": 37.52173225857437,
+  "answered": 0.9759584145549057,
+  "acc_answered": 0.9930722999964012,
+  "false_safe": 61,
+  "n_test": 56943,
+  "no_allergen_statement": {
+   "test_cost_per_1000": 34.55033981349771,
+   "false_safe": 66
+  }
+ },
+ "vegetarian": {
+  "t_safe": 0.86,
+  "t_notsafe": 0.22,
+  "iters": 398,
+  "test_cost_per_1000": 38.68680739628908,
+  "answered": 0.981189921119024,
+  "acc_answered": 0.9962895456320792,
+  "false_safe": 64,
+  "n_test": 31313,
+  "no_allergen_statement": {
+   "test_cost_per_1000": 38.61016191358222,
+   "false_safe": 66
+  }
+ },
+ "pescetarian": {
+  "t_safe": 0.97,
+  "t_notsafe": 0.16,
+  "iters": 292,
+  "test_cost_per_1000": 68.41096415564502,
+  "answered": 0.9816625135774072,
+  "acc_answered": 0.972858630564957,
+  "false_safe": 29,
+  "n_test": 31302,
+  "no_allergen_statement": {
+   "test_cost_per_1000": 67.39505462909717,
+   "false_safe": 29
+  }
+ },
+ "dairy": {
+  "t_safe": 0.75,
+  "t_notsafe": 0.09,
+  "iters": 400,
+  "test_cost_per_1000": 31.872268907563026,
+  "answered": 0.9802240896358544,
+  "acc_answered": 0.9983882951363091,
+  "false_safe": 69,
+  "n_test": 89250,
+  "no_allergen_statement": {
+   "test_cost_per_1000": 134.9714285714286,
+   "false_safe": 446
+  }
+ },
+ "gluten": {
+  "t_safe": 0.77,
+  "t_notsafe": 0.14,
+  "iters": 400,
+  "test_cost_per_1000": 56.61031257636682,
+  "answered": 0.984204563126208,
+  "acc_answered": 0.9973364633650851,
+  "false_safe": 172,
+  "n_test": 90026,
+  "no_allergen_statement": {
+   "test_cost_per_1000": 152.81585319796503,
+   "false_safe": 529
+  }
+ },
+ "soy": {
+  "t_safe": 0.69,
+  "t_notsafe": 0.12,
+  "iters": 400,
+  "test_cost_per_1000": 32.387880405766154,
+  "answered": 0.9903563801388148,
+  "acc_answered": 0.9982366881184227,
+  "false_safe": 95,
+  "n_test": 89904,
+  "no_allergen_statement": {
+   "test_cost_per_1000": 169.3272824345969,
+   "false_safe": 604
+  }
+ },
+ "egg": {
+  "t_safe": 0.71,
+  "t_notsafe": 0.06,
+  "iters": 399,
+  "test_cost_per_1000": 12.407340444765866,
+  "answered": 0.9933895317302477,
+  "acc_answered": 0.9994881186654685,
+  "false_safe": 30,
+  "n_test": 88496,
+  "no_allergen_statement": {
+   "test_cost_per_1000": 133.3416199602242,
+   "false_safe": 472
+  }
+ },
+ "tree_nut": {
+  "t_safe": 0.62,
+  "t_notsafe": 0.08,
+  "iters": 400,
+  "test_cost_per_1000": 20.226081294972104,
+  "answered": 0.9874723572398774,
+  "acc_answered": 0.9983175508997693,
+  "false_safe": 39,
+  "n_test": 89083,
+  "no_allergen_statement": {
+   "test_cost_per_1000": 179.52246781091793,
+   "false_safe": 624
+  }
+ },
+ "peanut": {
+  "t_safe": 0.7,
+  "t_notsafe": 0.02,
+  "iters": 396,
+  "test_cost_per_1000": 12.200268559370805,
+  "answered": 0.9932972997370826,
+  "acc_answered": 0.9994887932111739,
+  "false_safe": 29,
+  "n_test": 88621,
+  "no_allergen_statement": {
+   "test_cost_per_1000": 146.7146613105246,
+   "false_safe": 523
+  }
+ },
+ "sesame": {
+  "t_safe": 0.64,
+  "t_notsafe": 0.04,
+  "iters": 400,
+  "test_cost_per_1000": 11.97429247942271,
+  "answered": 0.996617431502988,
+  "acc_answered": 0.9994795791379115,
+  "false_safe": 36,
+  "n_test": 88690,
+  "no_allergen_statement": {
+   "test_cost_per_1000": 112.88984101928062,
+   "false_safe": 407
+  }
+ },
+ "fish": {
+  "t_safe": 0.91,
+  "t_notsafe": 0.11,
+  "iters": 289,
+  "test_cost_per_1000": 14.117567169922362,
+  "answered": 0.9957559021254442,
+  "acc_answered": 0.9994317083982133,
+  "false_safe": 42,
+  "n_test": 88358,
+  "no_allergen_statement": {
+   "test_cost_per_1000": 35.25656986350982,
+   "false_safe": 119
+  }
+ },
+ "shellfish": {
+  "t_safe": 0.8200000000000001,
+  "t_notsafe": 0.08,
+  "iters": 210,
+  "test_cost_per_1000": 5.788764452094351,
+  "answered": 0.9984599531191611,
+  "acc_answered": 0.9996711011307317,
+  "false_safe": 17,
+  "n_test": 88309,
+  "no_allergen_statement": {
+   "test_cost_per_1000": 25.329241640149927,
+   "false_safe": 89
+  }
+ }
+}

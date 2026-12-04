@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b915c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lucky Bite">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-180.png">
+<title>Lucky Bite</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<style>
+  :root {
+    --bg: #ffffff; --soft: #f3faf6; --ink: #143b29; --muted: #5d7168; --line: #dcebe2;
+    --green: #1b915c; --green-2: #30ad73; --leaf: #90c939; --green-bg: #e6f5ec;
+    --bad: #c0392b; --bad-bg: #fbeceb; --unk: #a86a10; --unk-bg: #fdf3e1;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 17px/1.5 Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #eef3f0; color: var(--ink); }
+  /* phone-sized app; on a laptop it sits in a phone frame */
+  .phone { position: relative; max-width: 430px; height: 100%; margin: 0 auto; background: var(--bg);
+    display: flex; flex-direction: column; overflow: hidden; }
+  @media (min-width: 600px) {
+    body { padding: 24px 0; height: auto; min-height: 100%; }
+    .phone { height: 880px; border-radius: 44px; border: 12px solid #143b29; box-shadow: 0 20px 60px rgba(20,59,41,.25); }
+  }
+  .screen { flex: 1; overflow-y: auto; padding: 18px 20px 24px; display: none; }
+  .screen.on { display: block; }
+  .terms-link { display: block; text-align: center; margin: 28px 0 4px; color: var(--green); font-weight: 600; font-size: 15px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .terms h1 { font-size: 26px; margin: 4px 0; } .terms h2 { font-size: 18px; margin: 20px 0 4px; }
+  .terms p, .terms li { font-size: 15px; line-height: 1.6; margin: 0 0 8px; } .terms ul { padding-left: 20px; }
+  .terms .date { color: var(--muted); font-size: 14px; margin-bottom: 12px; }
+  .terms .key { background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .tabs { display: flex; border-top: 1px solid var(--line); background: #fff; padding-bottom: env(safe-area-inset-bottom); }
+  .tabs button { flex: 1; background: none; border: 0; padding: 10px 0 12px; font: inherit; font-size: 13px; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+  .tabs button.on { color: var(--green); font-weight: 600; }
+  .tabs svg { width: 26px; height: 26px; }
+  .tabs .scan { margin-top: -26px; }
+  .tabs .scan span.circle { width: 62px; height: 62px; border-radius: 50%; background: var(--green); color: #fff;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(27,145,92,.35); }
+  .wordmark { width: 220px; display: block; margin: 6px auto 40px; }
+  .wordmark.gone { display: none; }
+  h1 { font-size: 24px; margin: 8px 0 4px; line-height: 1.25; }
+  h2 { font-size: 19px; margin: 22px 0 10px; }
+  p.sub { color: var(--muted); margin: 0 0 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1.5px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; user-select: none;
+    font-size: 15px; background: #fff; }
+  .chip.on { background: var(--green); border-color: var(--green); color: #fff; }
+  .btn { display: block; width: 100%; font: inherit; font-weight: 600; border: 0; border-radius: 14px; padding: 14px;
+    background: var(--green); color: #fff; cursor: pointer; margin-top: 18px; font-size: 17px; }
+  .btn.ghost { background: var(--green-bg); color: var(--green); }
+  .search { display: flex; gap: 8px; margin-top: 12px; }
+  .search input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 13px 14px; border-radius: 14px;
+    border: 1.5px solid var(--line); background: var(--soft); color: var(--ink); }
+  .search input:focus { outline: none; border-color: var(--green); }
+  .search button { font: inherit; font-weight: 600; border: 0; border-radius: 14px; padding: 0 16px; background: var(--green); color: #fff; }
+  .scanbox { margin-top: 14px; border-radius: 18px; background: linear-gradient(135deg, #30ad73, #1b915c); color: #fff;
+    padding: 18px; display: flex; align-items: center; gap: 14px; cursor: pointer; }
+  .scanbox b { font-size: 18px; display: block; } .scanbox small { opacity: .9; }
+  .scanbox svg { width: 44px; height: 44px; flex: none; }
+  .try { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 64px; gap: 10px; }
+  .try div { background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 15px;
+    font-weight: 500; cursor: pointer; display: flex; align-items: center; line-height: 1.3; overflow: hidden; }
+  .mine { font-size: 15px; color: var(--muted); }
+  .mine a { color: var(--green); font-weight: 600; cursor: pointer; }
+  .loading { text-align: center; color: var(--muted); padding: 60px 0; }
+  .spin { width: 42px; height: 42px; border: 4px solid var(--green-bg); border-top-color: var(--green); border-radius: 50%;
+    margin: 0 auto 14px; animation: s 0.9s linear infinite; } @keyframes s { to { transform: rotate(360deg); } }
+  .back { background: none; border: 0; font: inherit; color: var(--green); font-weight: 600; padding: 0; cursor: pointer; font-size: 16px; }
+  .prod { display: flex; gap: 14px; align-items: center; margin-top: 12px; }
+  .prod img { width: 78px; height: 78px; object-fit: contain; border-radius: 14px; border: 1px solid var(--line); background: #fff; flex: none; }
+  .prod .name { font-size: 19px; font-weight: 700; line-height: 1.3; }
+  .prod .brand { color: var(--muted); font-size: 15px; }
+  .ring { width: 118px; height: 118px; margin: 18px auto 6px; position: relative; }
+  .ring svg { width: 118px; height: 118px; transform: rotate(-90deg); }
+  .ring div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring b { font-size: 34px; line-height: 1; } .ring small { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .scorecap { text-align: center; color: var(--muted); font-size: 14px; }
+  .verdict { margin-top: 16px; border-radius: 14px; padding: 12px 14px; font-weight: 600; font-size: 17px; text-align: center; }
+  .verdict.ok { background: var(--green-bg); color: var(--green); }
+  .verdict.bad { background: var(--bad-bg); color: var(--bad); }
+  .verdict.unk { background: var(--unk-bg); color: var(--unk); }
+  .flags { margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .flag { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 16px; }
+  .flag:first-child { border-top: 0; }
+  .flag span.v { font-weight: 600; font-size: 14px; border-radius: 8px; padding: 3px 10px; }
+  .v.safe { background: var(--green-bg); color: var(--green); } .v.bad { background: var(--bad-bg); color: var(--bad); }
+  .v.unk { background: var(--unk-bg); color: var(--unk); }
+  .flag small { display: block; color: var(--muted); font-size: 12px; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .note.live { color: var(--green); background: var(--green-bg); padding: 8px 12px; border-radius: 12px; font-size: 14px; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; font-size: 15px; }
+  .facts div { background: var(--soft); border-radius: 12px; padding: 8px 12px; }
+  .facts span { display: block; color: var(--muted); font-size: 12px; }
+  .swap { border: 1.5px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; display: flex; gap: 12px; align-items: flex-start; }
+  .swap .sc { width: 46px; height: 46px; border-radius: 50%; color: #fff; font-weight: 700; display: flex;
+    align-items: center; justify-content: center; flex: none; font-size: 17px; }
+  .swap .t { flex: 1; min-width: 0; } .swap .t b { display: block; font-size: 16px; line-height: 1.3; }
+  .swap .t .brand { color: var(--muted); font-size: 14px; }
+  .swap .shop { margin-top: 6px; font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .swap .shop a { color: var(--green); font-weight: 600; text-decoration: none; }
+  .swap .shop a.check { color: var(--muted); font-weight: 500; }
+  details { margin-top: 14px; font-size: 14px; } summary { color: var(--muted); cursor: pointer; }
+  .cam { position: relative; border-radius: 18px; overflow: hidden; background: #000; aspect-ratio: 3/4; margin-top: 12px; }
+  .cam video { width: 100%; height: 100%; object-fit: cover; }
+  .cam .frame { position: absolute; left: 12%; right: 12%; top: 38%; height: 24%; border: 3px solid #fff; border-radius: 14px;
+    box-shadow: 0 0 0 999px rgba(0,0,0,.35); }
+  .err { color: var(--bad); font-size: 15px; margin-top: 10px; }
+  .others div { padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; font-size: 15px; }
+  .disclaimer { font-size: 12px; color: var(--muted); margin-top: 20px; }
+  .hist div { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; }
+  .hist div:first-child { border-top: 0; }
+  .hist .sc { width: 40px; height: 40px; border-radius: 50%; color: #fff; font-weight: 700; display: flex; align-items: center;
+    justify-content: center; flex: none; font-size: 15px; }
+  .hist .t { flex: 1; min-width: 0; } .hist b { display: block; font-size: 16px; line-height: 1.3; }
+  .hist small { color: var(--muted); font-size: 13px; }
+  .hist .empty { color: var(--muted); font-size: 15px; cursor: default; }
+  h2 .clear { float: right; font-size: 14px; font-weight: 600; color: var(--green); cursor: pointer; margin-top: 3px; }
+  #s-profile { position: relative; }
+  .mehead { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+  .mehead[hidden] { display: none; }
+  .avatar { width: 54px; height: 54px; border-radius: 50%; background: var(--green); color: #fff; font-weight: 700; font-size: 22px;
+    display: flex; align-items: center; justify-content: center; flex: none; overflow: hidden; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.14); }
+  .who { flex: 1; } .who small { display: block; color: var(--muted); font-size: 14px; } .who b { font-size: 22px; line-height: 1.2; }
+  .gear { border: 0; background: var(--soft); color: var(--ink); width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; } .gear svg { width: 24px; height: 24px; }
+  .gear.on { background: var(--green); color: #fff; }
+  .menu { position: absolute; right: 22px; top: 82px; width: 230px; background: #fff; border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: 0 14px 36px rgba(20,59,41,.18); overflow: hidden; z-index: 5; transform-origin: top right;
+    transform: translateY(-8px) scaleY(.6); opacity: 0; pointer-events: none; transition: transform .18s ease, opacity .18s ease; }
+  .menu.open { transform: none; opacity: 1; pointer-events: auto; }
+  .menu a { display: block; padding: 13px 18px; border-top: 1px solid var(--line); cursor: pointer; font-size: 16px; color: var(--ink); text-decoration: none; }
+  .menu a:first-child { border-top: 0; } .menu a:hover { background: var(--soft); }
+  .onb { display: block; font-weight: 600; font-size: 16px; margin-bottom: 26px; }
+  .onb input, .info input[type=text] { display: block; width: 100%; margin-top: 8px; font: inherit; font-weight: 400; font-size: 16px; padding: 13px 14px;
+    border-radius: 14px; border: 1.5px solid var(--line); background: var(--soft); color: var(--ink); }
+  .onb input:focus, .info input:focus { outline: none; border-color: var(--green); }
+  .info h1 { margin-top: 14px; } .info h3 { font-size: 16px; margin: 20px 0 4px; } .info p { margin: 0 0 8px; color: var(--muted); font-size: 15px; }
+  .row-set { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .row-set:first-of-type { border-top: 0; } .row-set small { display: block; color: var(--muted); font-size: 13px; }
+  .switch { position: relative; width: 50px; height: 30px; flex: none; } .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; border-radius: 15px; background: #cfdcd5; transition: .2s; cursor: pointer; }
+  .switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: .2s; }
+  .switch input:checked + span { background: var(--green); } .switch input:checked + span::after { transform: translateX(20px); }
+  .btn.small { width: auto; display: inline-block; padding: 10px 18px; font-size: 15px; margin-top: 10px; }
+  .btn.danger { background: var(--bad-bg); color: var(--bad); }
+  /* roomier layout: more space between blocks, content spread down the screen */
+  .screen { padding: 26px 22px 30px; }
+  #s-home.on, #s-profile.on { display: flex; flex-direction: column; }
+  #s-home .terms-link, #s-profile .terms-link { margin-top: auto; padding-top: 28px; }
+  h1 { margin: 10px 0 8px; }
+  h2 { margin: 36px 0 14px; }
+  p.sub { margin: 0 0 24px; }
+  .chips { gap: 10px; } .chip { padding: 10px 16px; }
+  .btn { padding: 16px; margin-top: 30px; }
+  .scanbox { margin-top: 6px; padding: 24px 20px; } .scanbox small { display: block; line-height: 1.35; margin-top: 2px; }
+  .search { margin-top: 20px; } .search input { padding: 15px 16px; } .search button { padding: 0 20px; }
+  .try { grid-auto-rows: 74px; gap: 12px; } .try div { padding: 10px 14px; }
+  .verdict { margin-top: 22px; padding: 14px 16px; }
+  .flags { margin-top: 18px; } .flag { padding: 13px 16px; }
+  .facts { gap: 10px; margin-top: 18px; }
+  .swap { padding: 14px 16px; margin-bottom: 12px; }
+  .note { margin-top: 14px; }
+  details { margin-top: 20px; }
+
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <!-- onboarding / profile -->
+  <section class="screen" id="s-profile">
+    <div class="mehead" id="mehead" hidden>
+      <div class="avatar" id="avatar">?</div>
+      <div class="who"><small>Hi,</small><b id="me-name">Group 13</b></div>
+      <button class="gear" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </div>
+    <div class="menu" id="menu">
+      <a data-info="faq">FAQ</a><a data-info="prefs">Preferences</a><a data-info="stores">Retailers</a>
+      <a data-info="about">About Lucky Bite</a><a data-terms>Terms of use</a>
+    </div>
+    <img class="wordmark" id="p-logo" src="/wordmark.png" alt="Lucky Bite: Know before you bite">
+    <h1 id="p-title">What do you avoid?</h1>
+    <p class="sub">Pick your diet and allergies. Lucky Bite checks every product against them.</p>
+    <div class="chips" id="chips"></div>
+    <button class="btn" id="p-save">Continue</button>
+    <div id="hist-box" hidden>
+      <h2>Past searches <a class="clear" id="hist-clear">Clear</a></h2>
+      <div class="hist" id="hist"></div>
+    </div>
+    <a class="terms-link" data-terms>Terms of use</a>
+  </section>
+
+  <!-- settings pages: FAQ, preferences, retailers, about -->
+  <section class="screen" id="s-info">
+    <button class="back" data-go="profile">‹ Back</button>
+    <div class="info" id="info-body"></div>
+  </section>
+
+  <!-- terms of use -->
+  <section class="screen" id="s-terms">
+    <button class="back" id="terms-back">‹ Back</button>
+    <div class="terms" id="terms-body">Loading…</div>
+  </section>
+
+  <!-- home -->
+  <section class="screen" id="s-home">
+    <div class="scanbox" id="go-scan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+      <div><b>Scan a barcode</b><small>Point your camera at the package</small></div>
+    </div>
+    <form class="search" id="f"><input id="q" placeholder="Name, barcode or store link" autocomplete="off" enterkeyhint="search"><button>Go</button></form>
+    <h2>Try these</h2>
+    <div class="try" id="try"></div>
+    <h2>My restrictions</h2>
+    <div class="mine" id="mine"></div>
+    <a class="terms-link" data-terms>Terms of use</a>
+  </section>
+
+  <!-- scan -->
+  <section class="screen" id="s-scan">
+    <button class="back" data-go="home">‹ Back</button>
+    <h1>Scan a barcode</h1>
+    <div class="cam" id="cam" hidden><video id="video" playsinline muted></video><div class="frame"></div></div>
+    <button class="btn" id="photo">Take a photo of the barcode</button>
+    <input type="file" id="file" accept="image/*" capture="environment" hidden>
+    <div class="err" id="scan-err"></div>
+    <p class="note">Or type the numbers under the barcode on the home screen.</p>
+  </section>
+
+  <!-- result -->
+  <section class="screen" id="s-result">
+    <button class="back" data-go="home">‹ Back</button>
+    <div id="result"></div>
+  </section>
+
+  <nav class="tabs">
+    <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+    <button data-tab="scan" class="scan"><span class="circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M11 8v8M15 8v8M18 8v8"/></svg></span>Scan</button>
+    <button data-tab="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Me</button>
+  </nav>
+</div>
+
+<script>
+const LABELS = {vegan:"Vegan", vegetarian:"Vegetarian", pescetarian:"Pescetarian", dairy:"Dairy-free",
+  gluten:"Gluten-free", soy:"Soy-free", egg:"Egg-free", tree_nut:"Tree-nut-free", peanut:"Peanut-free",
+  sesame:"Sesame-free", fish:"Fish-free", shellfish:"Shellfish-free"};
+const TRY = [["Siete Kettle Chips", "https://www.target.com/p/siete-sour-cream-and-onion-kettle-chips-5-5oz/-/A-94742816"],
+  ["Cheerios", "0016000163928"], ["Doritos Cool Ranch", "0028400688765"], ["Cheez-It White Cheddar", "0024100440870"],
+  ["Ben & Jerry's Cookies & Cream", "0076840551941"]];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function lsGet(k){ try { return localStorage.getItem(k); } catch(e) { return null; } }
+function lsSet(k,v){ try { localStorage.setItem(k,v); } catch(e) {} }
+let chosen; try { chosen = new Set(JSON.parse(lsGet("lb_r") || "[]")); } catch(e) { chosen = new Set(); }
+const onboarded = lsGet("lb_onboarded") === "1";
+
+function show(name){
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === "s-" + name));
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  if (name !== "scan") stopCam();
+  if (name === "scan") startCam();
+  if (name === "home") renderMine();
+  if (name === "profile") renderHist();
+  closeMenu();
+}
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => show(b.dataset.tab));
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => show(b.dataset.go));
+$("go-scan").onclick = () => show("scan");
+// terms of use: same text as /terms, shown inside the app
+let beforeTerms = "home";
+document.querySelectorAll("[data-terms]").forEach(a => a.onclick = async () => {
+  const cur = document.querySelector(".screen.on"); beforeTerms = cur ? cur.id.slice(2) : "home";
+  show("terms");
+  if ($("terms-body").dataset.loaded) return;
+  try {
+    const html = await (await fetch("/terms")).text();
+    const art = new DOMParser().parseFromString(html, "text/html").getElementById("terms");
+    $("terms-body").innerHTML = art ? art.innerHTML : "";
+    $("terms-body").dataset.loaded = "1";
+  } catch (e) { $("terms-body").innerHTML = '<a href="/terms">Open the terms of use</a>'; }
+});
+$("terms-back").onclick = () => show(beforeTerms);
+
+// profile
+for (const [k, v] of Object.entries(LABELS)) {
+  const c = document.createElement("span"); c.className = "chip" + (chosen.has(k) ? " on" : ""); c.textContent = v;
+  c.onclick = () => { chosen.has(k) ? chosen.delete(k) : chosen.add(k); c.classList.toggle("on"); lsSet("lb_r", JSON.stringify([...chosen])); };
+  $("chips").appendChild(c);
+}
+$("p-save").onclick = () => {
+  lsSet("lb_onboarded", "1"); meMode(); show("home");
+};
+// "Me" after onboarding: name, settings menu, restrictions, past searches
+function meMode(){
+  const done = lsGet("lb_onboarded") === "1", n = lsGet("lb_name") || DEFAULT_NAME;
+  $("p-logo").classList.toggle("gone", done); $("mehead").hidden = !done;
+  $("p-save").textContent = done ? "Save" : "Continue"; $("p-title").textContent = done ? "My restrictions" : "What do you avoid?";
+  $("me-name").textContent = n;
+  $("avatar").innerHTML = n === DEFAULT_NAME ? `<img src="/icon.png" alt="">` : esc(n[0].toUpperCase());
+}
+const DEFAULT_NAME = "Group 13";
+function closeMenu(){ $("menu").classList.remove("open"); $("gear").classList.remove("on"); }
+$("gear").onclick = (e) => { e.stopPropagation(); $("menu").classList.toggle("open"); $("gear").classList.toggle("on"); };
+document.addEventListener("click", (e) => { if (!$("menu").contains(e.target)) closeMenu(); });
+const STORES = ["Target", "Walmart", "Whole Foods"];
+function storesOn(){ try { return JSON.parse(lsGet("lb_stores") || "null") || STORES; } catch(e) { return STORES; } }
+const INFO = {
+  faq: () => `<h1>FAQ</h1>
+    <h3>How does Lucky Bite decide if a product is safe?</h3><p>It reads the ingredient list and the "Contains" and "May contain" lines. When those are missing or unclear, our models predict the answer, and "Check the label" means they weren't sure.</p>
+    <h3>What is the health score?</h3><p>A 0 to 100 score for how healthy the product is. "Rated" means it comes from the product's data; "predicted" means our model estimated it.</p>
+    <h3>Where do the swaps come from?</h3><p>Up to 3 products from the same category with a higher health score that are safe for every restriction you picked.</p>
+    <h3>Which products can I check?</h3><p>US products: scan the barcode, type the name or numbers, or paste a Target, Walmart or Whole Foods link.</p>
+    <h3>Is my data stored?</h3><p>Your profile, restrictions and past searches stay on this phone only.</p>
+    <h3>Can I rely on it for a serious allergy?</h3><p>No. It's a heads-up, not a guarantee: always read the package.</p>`,
+  prefs: () => `<h1>Preferences</h1>
+    <label class="onb">Your name<input type="text" id="pf-name" value="${esc(lsGet("lb_name") || DEFAULT_NAME)}" placeholder="Your name"></label>
+    <button class="btn small" id="pf-save">Save name</button>
+    <h3>Diet and allergies</h3><p>Change them on the Me page, under My restrictions.</p>
+    <h3>Past searches</h3><p>${hist().length} saved on this phone.</p><button class="btn small ghost" id="pf-clear">Clear past searches</button>
+    <h3>Start over</h3><p>Removes your profile name, restrictions and past searches from this phone.</p><button class="btn small danger" id="pf-reset">Reset Lucky Bite</button>`,
+  stores: () => `<h1>Retailers</h1><p>Swaps link to these stores so you can buy them. Turn off the ones you don't shop at.</p>
+    ${STORES.map(st => `<div class="row-set"><div>${st}<small>${st === "Whole Foods" ? "Search by product name" : "Search by barcode"}</small></div>
+      <label class="switch"><input type="checkbox" data-store="${st}" ${storesOn().includes(st) ? "checked" : ""}><span></span></label></div>`).join("")}`,
+  about: () => `<h1>About Lucky Bite</h1><p><b style="color:var(--ink)">Know before you bite.</b></p>
+    <p>Lucky Bite tells you in seconds whether a food fits your diet and allergies, how healthy it is, and what to buy instead.</p>
+    <p>Product facts come from Open Food Facts and store pages. The health score, the diet and allergy answers and the swaps come from Group 13's machine-learning models.</p>
+    <p>Built by Group 13 for BUS 517.</p>`,
+};
+document.querySelectorAll("[data-info]").forEach(a => a.onclick = () => {
+  closeMenu(); $("info-body").innerHTML = INFO[a.dataset.info](); show("info"); $("s-info").scrollTop = 0;
+  if (a.dataset.info === "prefs") {
+    $("pf-save").onclick = () => { lsSet("lb_name", $("pf-name").value.trim()); meMode(); $("pf-save").textContent = "Saved ✓"; };
+    $("pf-clear").onclick = () => { lsSet("lb_hist", "[]"); $("pf-clear").textContent = "Cleared ✓"; };
+    $("pf-reset").onclick = () => { ["lb_name", "lb_r", "lb_hist", "lb_onboarded", "lb_stores"].forEach(k => { try { localStorage.removeItem(k); } catch(e) {} }); location.reload(); };
+  }
+  document.querySelectorAll("[data-store]").forEach(cb => cb.onchange = () =>
+    lsSet("lb_stores", JSON.stringify(STORES.filter(st => document.querySelector(`[data-store="${st}"]`).checked))));
+});
+function renderMine(){
+  $("mine").innerHTML = (chosen.size ? [...chosen].map(r => LABELS[r]).join(" · ") : "None picked yet") + ` · <a id="edit">Edit</a>`;
+  $("edit").onclick = () => show("profile");
+}
+$("try").innerHTML = TRY.map(([n, q]) => `<div data-q="${esc(q)}">${esc(n)}</div>`).join("");
+$("try").querySelectorAll("[data-q]").forEach(d => d.onclick = () => lookup(d.dataset.q));
+$("f").onsubmit = (e) => { e.preventDefault(); const q = $("q").value.trim(); if (q) lookup(q); };
+
+// lookup
+async function lookup(q){
+  show("result");
+  $("result").innerHTML = `<div class="loading"><div class="spin"></div>Checking…</div>`;
+  try {
+    const d = await (await fetch(`/api/search?q=${encodeURIComponent(q)}&r=${[...chosen].join(",")}`)).json();
+    if (d.error) throw new Error(d.error);
+    if (!d.candidates.length) { $("result").innerHTML = `<h1>Not found</h1><p class="sub">We couldn't find that product. Try the barcode or a store link.</p>`; return; }
+    remember(q, d.candidates[0].product);
+    $("result").innerHTML = card(d.candidates[0].product, d.restrictions) + (d.candidates.length > 1 ?
+      `<h2>Not this one?</h2><div class="others">${d.candidates.slice(1, 5).map(c => `<div data-code="${esc(c.product.barcode)}">${esc(c.product.product_name || "Unnamed")} <span class="brand" style="color:var(--muted)">· ${esc(c.product.brand || "")}</span></div>`).join("")}</div>` : "");
+    $("result").querySelectorAll(".others [data-code]").forEach(el => el.onclick = () => lookup(el.dataset.code));
+    wireSwaps();
+    $("s-result").scrollTop = 0;
+  } catch (e) { $("result").innerHTML = `<div class="err">Something went wrong: ${esc(e.message)}</div>`; }
+}
+
+// past searches: kept on this phone only, newest first
+function hist(){ try { return JSON.parse(lsGet("lb_hist") || "[]"); } catch(e) { return []; } }
+function remember(q, p){
+  const key = p.barcode || q, mp = p.model_predictions || {};
+  const item = { q: p.barcode || q, name: p.product_name || q, brand: p.brand || "", score: mp.status === "ok" ? mp.yuka_score : null, t: Date.now() };
+  lsSet("lb_hist", JSON.stringify([item, ...hist().filter(h => h.q !== key)].slice(0, 100)));
+}
+function ago(t){
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return "just now"; if (m < 60) return m + " min ago";
+  const h = Math.round(m / 60); if (h < 24) return h + " h ago";
+  return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+function renderHist(){
+  $("hist-box").hidden = lsGet("lb_onboarded") !== "1";
+  const H = hist();
+  $("hist").innerHTML = H.length ? H.map((h, i) => `<div data-i="${i}"><span class="sc" style="background:${color(h.score)}">${h.score != null ? Math.round(h.score) : "?"}</span>
+    <span class="t"><b>${esc(h.name)}</b><small>${esc(h.brand ? h.brand + " · " : "")}${ago(h.t)}</small></span></div>`).join("")
+    : `<div class="empty">Products you check show up here.</div>`;
+  $("hist").querySelectorAll("[data-i]").forEach(el => el.onclick = () => lookup(H[+el.dataset.i].q));
+}
+$("hist-clear").onclick = () => { lsSet("lb_hist", "[]"); renderHist(); };
+
+function color(s){ if (s == null) return "#9fb0a7"; if (s >= 75) return "#1b915c"; if (s >= 50) return "#90c939"; if (s >= 25) return "#e69526"; return "#c0392b"; }
+function word(s){ if (s == null) return "Not available"; if (s >= 75) return "Excellent"; if (s >= 50) return "Good"; if (s >= 25) return "Poor"; return "Bad"; }
+
+function card(p, wanted){
+  const mp = p.model_predictions || {}, ok = mp.status === "ok";
+  const hs = ok ? mp.yuka_score : null, flags = ok ? mp.restriction_flags : {}, why = mp.restriction_reasons || {};
+  const C = 2 * Math.PI * 50, frac = hs == null ? 0 : hs / 100;
+  const verdict = !wanted.length ? "" : wanted.some(r => flags[r] === "not safe") ? `<div class="verdict bad">✗ Not for you</div>`
+    : wanted.every(r => flags[r] === "safe") ? `<div class="verdict ok">✓ OK for you</div>` : `<div class="verdict unk">? Check the label</div>`;
+  const live = mp.live ? `<div class="note live">Not in our database yet: Lucky Bite predicted this from the ${(p.source || "").startsWith("Open Food Facts") ? "product record" : "store page"}.</div>` : "";
+  const flagRows = wanted.map(r => { const v = flags[r]; const cls = v === "safe" ? "safe" : v === "not safe" ? "bad" : "unk";
+    return `<div class="flag"><div>${esc(LABELS[r])}${why[r] ? `<small>${esc(why[r])}</small>` : ""}</div><span class="v ${cls}">${v === "safe" ? "Safe" : v === "not safe" ? "Not safe" : "Check label"}</span></div>`; }).join("");
+  const n = p.nutrition_per_100g || {}, sc = p.scores || {};
+  const facts = [["Food group", ok ? mp.food_group : "—"], ["Nutri-Score", (sc.nutriscore_grade || "—").toString().toUpperCase()],
+    ["Sugar /100g", n.sugars_g != null ? (+n.sugars_g).toFixed(1).replace(/\.0$/, "") + " g" : "—"],
+    ["Salt /100g", n.salt_g != null ? (+n.salt_g).toFixed(2).replace(/\.?0+$/, "") + " g" : "—"]]
+    .map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join("");
+  const alts = ok ? (mp.healthier_alternatives || []) : [];
+  const swaps = alts.length ? alts.map(a => `<div class="swap" data-code="${esc(a.barcode)}" data-name="${esc(a.product_name)}" data-brand="${esc(a.brand || "")}">
+      <div class="sc" style="background:${color(a.yuka_score)}">${Math.round(a.yuka_score)}</div>
+      <div class="t"><b>${esc(a.product_name)}</b><div class="brand">${esc(a.brand || "")}</div><div class="shop">Finding stores…</div></div></div>`).join("")
+    : `<p class="note">No healthier option in the same category yet.</p>`;
+  return `
+    <div class="prod">${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : ""}
+      <div><div class="name">${esc(p.product_name || "Unknown product")}</div><div class="brand">${esc(p.brand || "")}</div></div></div>
+    <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="#e6f5ec" stroke-width="12"/>
+      <circle cx="60" cy="60" r="50" fill="none" stroke="${color(hs)}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C * frac} ${C}"/></svg>
+      <div><b style="color:${color(hs)}">${hs != null ? Math.round(hs) : "?"}</b><small>/100</small></div></div>
+    <div class="scorecap">Health score · ${word(hs)}${hs != null && mp.yuka_source === "model" ? " (predicted)" : ""}</div>
+    ${verdict}${live}
+    ${wanted.length ? `<div class="flags">${flagRows}</div>` : `<p class="note">Pick your restrictions in “Me” to get a safe / not safe answer.</p>`}
+    <div class="facts">${facts}</div>
+    <h2>Healthier swaps</h2>${swaps}
+    ${alts.length && wanted.length ? `<p class="note">Same category, higher health score, safe for all your restrictions.</p>` : ""}
+    ${p.ingredients && p.ingredients.text ? `<details><summary>Ingredients</summary>${esc(p.ingredients.text)}</details>` : ""}
+    <p class="disclaimer">Lucky Bite is a heads-up, not a guarantee. With a serious allergy, always read the package.</p>`;
+}
+
+function wireSwaps(){
+  document.querySelectorAll(".swap").forEach(async el => {
+    const shop = el.querySelector(".shop");
+    const check = `<a class="check" href="#" data-run>Check it</a>`;
+    try {
+      const r = await (await fetch(`/api/where?code=${encodeURIComponent(el.dataset.code)}&name=${encodeURIComponent(el.dataset.name)}&brand=${encodeURIComponent(el.dataset.brand)}`)).json();
+      const on = storesOn();
+      shop.innerHTML = (r.found && on.includes(r.found.store) ? `<a href="${esc(r.found.url)}" target="_blank" rel="noopener">Buy at ${esc(r.found.store)} ↗</a>`
+        : r.search.filter(s => on.includes(s.store)).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.store)} ↗</a>`).join("")) + check;
+    } catch (e) { shop.innerHTML = check; }
+    shop.querySelector("[data-run]").onclick = (ev) => { ev.preventDefault(); lookup(el.dataset.code); };
+  });
+}
+
+// barcode scanning: live camera where the browser allows it (localhost / https), otherwise a photo
+let reader = null, liveOn = false;
+function zx(){ if (!reader && window.ZXing) reader = new ZXing.BrowserMultiFormatReader(); return reader; }
+async function startCam(){
+  $("scan-err").textContent = "";
+  if (!window.isSecureContext || !navigator.mediaDevices || !zx()) { $("cam").hidden = true; return; }
+  $("cam").hidden = false; liveOn = true;
+  try {
+    await reader.decodeFromVideoDevice(undefined, "video", (res) => {
+      if (res && liveOn) { const code = res.getText(); stopCam(); lookup(code); }
+    });
+  } catch (e) { $("cam").hidden = true; }
+}
+function stopCam(){ liveOn = false; try { reader && reader.reset(); } catch (e) {} }
+$("photo").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const f = $("file").files[0]; if (!f) return;
+  $("scan-err").textContent = "Reading the barcode…";
+  const url = URL.createObjectURL(f);
+  try {
+    let code = null;
+    if (zx()) { code = (await reader.decodeFromImageUrl(url)).getText(); }
+    else if ("BarcodeDetector" in window) {
+      const img = new Image(); img.src = url; await img.decode();
+      const r = await new BarcodeDetector().detect(img); code = r[0] && r[0].rawValue;
+    }
+    if (!code) throw new Error("none");
+    $("scan-err").textContent = ""; lookup(code);
+  } catch (e) { $("scan-err").textContent = "Couldn't read a barcode in that photo. Try closer, with the barcode flat and in focus."; }
+  $("file").value = "";
+};
+
+show(onboarded ? "home" : "profile");
+meMode();
+</script>
+</body>
+</html>

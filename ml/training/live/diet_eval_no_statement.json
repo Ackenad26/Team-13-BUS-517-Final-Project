@@ -1,0 +1,86 @@
+{
+ "vegan": {
+  "t_safe": 0.8400000000000001,
+  "t_notsafe": 0.08,
+  "test_cost_per_1000": 34.55033981349771,
+  "answered": 0.9730783414993941,
+  "false_safe": 66
+ },
+ "vegetarian": {
+  "t_safe": 0.86,
+  "t_notsafe": 0.22,
+  "test_cost_per_1000": 38.61016191358222,
+  "answered": 0.9803915306741608,
+  "false_safe": 66
+ },
+ "pescetarian": {
+  "t_safe": 0.97,
+  "t_notsafe": 0.15,
+  "test_cost_per_1000": 67.39505462909717,
+  "answered": 0.9813430451728324,
+  "false_safe": 29
+ },
+ "dairy": {
+  "t_safe": 0.94,
+  "t_notsafe": 0.11,
+  "test_cost_per_1000": 111.0453781512605,
+  "answered": 0.9106666666666666,
+  "false_safe": 208
+ },
+ "gluten": {
+  "t_safe": 0.94,
+  "t_notsafe": 0.16,
+  "test_cost_per_1000": 122.90449425721458,
+  "answered": 0.9247106391486903,
+  "false_safe": 287
+ },
+ "soy": {
+  "t_safe": 0.9299999999999999,
+  "t_notsafe": 0.13,
+  "test_cost_per_1000": 124.29257875066739,
+  "answered": 0.9380450258053035,
+  "false_safe": 322
+ },
+ "egg": {
+  "t_safe": 0.95,
+  "t_notsafe": 0.12,
+  "test_cost_per_1000": 92.9465738564455,
+  "answered": 0.9548680166335202,
+  "false_safe": 241
+ },
+ "tree_nut": {
+  "t_safe": 0.95,
+  "t_notsafe": 0.18,
+  "test_cost_per_1000": 129.6072202328166,
+  "answered": 0.9000594950776243,
+  "false_safe": 245
+ },
+ "peanut": {
+  "t_safe": 0.96,
+  "t_notsafe": 0.02,
+  "test_cost_per_1000": 106.58647498899808,
+  "answered": 0.9343947822750815,
+  "false_safe": 248
+ },
+ "sesame": {
+  "t_safe": 0.97,
+  "t_notsafe": 0.05,
+  "test_cost_per_1000": 85.52486187845304,
+  "answered": 0.9501522155823655,
+  "false_safe": 205
+ },
+ "fish": {
+  "t_safe": 0.98,
+  "t_notsafe": 0.11,
+  "test_cost_per_1000": 34.86271758075104,
+  "answered": 0.9820050250118835,
+  "false_safe": 88
+ },
+ "shellfish": {
+  "t_safe": 0.97,
+  "t_notsafe": 0.08,
+  "test_cost_per_1000": 20.15876071521589,
+  "answered": 0.9919374016238436,
+  "false_safe": 56
+ }
+}
