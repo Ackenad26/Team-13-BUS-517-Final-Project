@@ -118,6 +118,20 @@ def search(query: str, restrictions: list[str]) -> dict:
                 out["candidates"].append({"rank": cand.get("rank"), "confidence": cand.get("confidence"),
                                           "match_score": cand.get("match_score"),
                                           "retrieval_status": cand.get("retrieval_status"), "product": product})
+            # Barcodes are US products: prefer matches the models cover, and if the live search
+            # found none, add the best US matches from the model table.
+            covered = [c for c in out["candidates"] if c["product"]["model_predictions"].get("status") == "ok"]
+            if not covered:
+                seen = {c["product"].get("barcode") for c in out["candidates"]}
+                for product in _offline_name_search(query, limit=3):
+                    if product["barcode"] not in seen:
+                        add_model_predictions(product, wanted)
+                        covered.append({"rank": None, "confidence": "model table match", "product": product})
+                if covered:
+                    out["warnings"].append("Open Food Facts' best matches aren't US products the models cover; "
+                                           "showing the closest US matches from the model table first.")
+            rest = [c for c in out["candidates"] if c not in covered]
+            out["candidates"] = covered + rest
         else:
             for i, product in enumerate(_offline_name_search(query), 1):
                 add_model_predictions(product, wanted)
