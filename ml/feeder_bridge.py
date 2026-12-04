@@ -66,6 +66,18 @@ def to_model_restrictions(words: list[str] | None) -> list[str]:
     return out
 
 
+def _alternatives(p: dict, wanted: list[str], n: int) -> list[dict]:
+    """Swaps for a table product. If Open Food Facts gave it no categories, borrow the
+    categories most of its closest products share (same as for store-page predictions)."""
+    db = _db()
+    if p["categories"]:
+        return db.alternatives(p["code"], wanted, n=n)
+    cats = inferred_categories(f'{p["product_name"] or ""} {p["brands"] or ""}', p["food_group"])
+    if not cats and p["food_group"] == "unknown":
+        return []
+    return db.alternatives_for(dict(p, categories=cats), wanted, n=n)
+
+
 def get_model_predictions_tool(barcode: Any, restrictions: list[str] | None = None,
                                alternatives: int = 3) -> dict[str, Any]:
     """Model answers for one barcode: food group, Yuka score, restriction flags,
@@ -91,7 +103,7 @@ def get_model_predictions_tool(barcode: Any, restrictions: list[str] | None = No
             {"barcode": a["code"], "product_name": a["product_name"], "brand": a["brands"],
              "yuka_score": a["yuka_score"], "matched_on": a.get("matched_on"),
              "restriction_flags": {r: a["restrictions"][r] for r in wanted}}
-            for a in db.alternatives(p["code"], wanted, n=alternatives)
+            for a in _alternatives(p, wanted, alternatives)
         ],
         "how_to_read": ("'unknown' means the model was not confident enough: tell the user to check the label. "
                         "'model' sources are predictions, 'original' came with the data."),
@@ -165,3 +177,68 @@ MODEL_PREDICTIONS_TOOL = {
         "required": ["barcode"],
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# Products in no database: predict live from the store page (ml/live_model.py)
+# ---------------------------------------------------------------------------
+_LIVE = None
+_STOP = {"and", "with", "the", "of", "in", "a", "an", "for", "to", "oz", "ct", "pk", "pack", "fl", "lb", "g", "ml",
+         "count", "bag", "box", "jar", "bottle", "can", "cup", "size", "family", "value", "net", "wt"}
+
+
+def _live():
+    global _LIVE
+    if _LIVE is None:
+        from .live_model import LiveModels
+        _LIVE = LiveModels()
+    return _LIVE
+
+
+def similar_products(name: str, group: str | None = None, k: int = 10) -> list[dict]:
+    """Closest products in the model table by name words (rare words count more), same food group if known."""
+    import math
+    import re
+    words = [w for w in re.findall(r"[a-z]+", (name or "").lower()) if len(w) > 2 and w not in _STOP]
+    if not words:
+        return []
+    rows = [r for c, r in _db().products.items() if c == r["code"] and (not group or group == "unknown" or r["food_group"] == group)]
+    texts = [f'{r["product_name"]} {r["brands"]}'.lower() for r in rows]
+    df = {w: sum(w in t for t in texts) for w in words}
+    idf = {w: math.log((len(rows) + 1) / (df[w] + 1)) for w in words}
+    scored = [(sum(idf[w] for w in words if w in t), r) for t, r in zip(texts, rows)]
+    scored = [x for x in scored if x[0] > 0]
+    scored.sort(key=lambda x: -x[0])
+    return [r for _, r in scored[:k]]
+
+
+def inferred_categories(name: str, group: str | None) -> list[str]:
+    """The category tags most of the closest products in the table share."""
+    sim = [r for r in similar_products(name, group) if r["categories"]]
+    counts: dict[str, int] = {}
+    for r in sim:
+        for t in r["categories"]:
+            counts[t] = counts.get(t, 0) + 1
+    if len(sim) > 1:
+        return [t for t, c in counts.items() if c >= max(2, 0.4 * len(sim))]
+    return list(sim[0]["categories"]) if sim else []
+
+
+def live_predictions(page: dict, restrictions: list[str] | None = None, alternatives: int = 3) -> dict[str, Any]:
+    """Model answers for a product found on a store page but in no database.
+    page = ml.store_page.parse_store_page(...) output (name, brand, ingredients, warning, nutrients_100g)."""
+    wanted = to_model_restrictions(restrictions)
+    name = " ".join(x for x in (page.get("brand"), page.get("name")) if x)
+    mp = _live().predict(name=name, ingredients=page.get("ingredients") or "", warning=page.get("warning") or "",
+                         nutrients=page.get("nutrients_100g") or {}, restrictions=wanted or None)
+    cats = inferred_categories(page.get("name") or name, mp["food_group"])
+    pseudo = {"code": None, "food_group": mp["food_group"], "yuka_score": mp["yuka_score"] if mp["yuka_score"] is not None
+              else mp["yuka_estimate_if_unsure"], "categories": cats}
+    alts = _db().alternatives_for(pseudo, wanted, n=alternatives) if (cats or mp["food_group"] != "unknown") else []
+    mp["inferred_categories"] = cats
+    mp["live"] = True
+    mp["healthier_alternatives"] = [
+        {"barcode": a["code"], "product_name": a["product_name"], "brand": a["brands"], "yuka_score": a["yuka_score"],
+         "matched_on": a.get("matched_on"), "restriction_flags": {r: a["restrictions"][r] for r in wanted}}
+        for a in alts]
+    return mp

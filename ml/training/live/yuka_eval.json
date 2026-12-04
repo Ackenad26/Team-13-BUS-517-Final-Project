@@ -1,0 +1,24 @@
+{
+ "answer_by_bucket": {
+  "0": true,
+  "1": true,
+  "2": true,
+  "3": false,
+  "6": true,
+  "8": true,
+  "9": false,
+  "10": false,
+  "11": false
+ },
+ "test": {
+  "cost_per_1000": 109.4456262209681,
+  "answered": 0.8856726975574254,
+  "mae_answered": 3.414993152166078
+ },
+ "test_no_nutrition": {
+  "cost_per_1000": 144.90021578416474,
+  "answered": 0.11338244870337977,
+  "mae_answered": 5.158333333333333
+ },
+ "secs": 1133.6592280864716
+}

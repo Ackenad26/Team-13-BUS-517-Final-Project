@@ -68,3 +68,18 @@ How to show the answers:
 * `training/diet/`: diet and allergy flags (`prep.py` builds labels, `train.py` / `run.py` cross-validate, `fill.py` predicts, `match.py` and `post.py` apply the ingredient-matching and evidence rules); results in `cv_results_all_models.csv`.
 
 They need `pandas`, `numpy`, `scikit-learn`, `lightgbm` and the raw merged dataset, and expect it in a `data/` folder next to them. Some paths in the scripts point to the original working folders and may need adjusting.
+
+## Live predictions for products in no database (`ml/live_model.py`)
+
+When a product is in neither Open Food Facts nor our table, the demo page predicts from what the store page shows. The three models were retrained on exactly those inputs (product name, ingredient list, nutrition panel, allergen line), with the same brand-grouped folds and the same business costs. Scripts and results: `ml/training/live/`.
+
+| Model | Store-page version | Test cost per 1,000 | Earlier model (full Open Food Facts record) |
+|---|---|---|---|
+| Food group | Neural net, 256 units | $24.62 ($28.63 without a nutrition panel); 97.7% correct when it answers | $25.33 |
+| Health score | Neural net, 256 units, "unknown" by bucket | $109 ($145 without a nutrition panel: mostly "not sure") | $69 / $95 (used Nutri-Score and NOVA, which store pages don't have) |
+| Diet & allergy | Ingredient rules, then LightGBM with cost-tuned cut-offs | $6 to $68 with a "Contains / May contain" line, $20 to $130 without one (stricter cut-offs, more "check the label"); per restriction in `ml/training/live/diet_eval*.json` | $2 to $21 |
+
+* Rules come first: an allergen named in the ingredients or in the "Contains / May contain" line makes that restriction "not safe"; Marc's rules ("vegan" in the name, fish oil) apply as before. Without an ingredient list, everything the rules can't settle is "check the label".
+* The models are stored as plain numbers (`ml/data/live/`, 13 MB) and run in pure Python: no installs. `ml/training/live/parity.py` and `export_verify.py` check that the pure-Python version gives the same numbers as scikit-learn / LightGBM.
+* Swaps for a predicted product use the subcategory most of its closest products in the table share.
+* Vegan rule (Marc, 2026-12-04): a full English ingredient list with no animal ingredient makes a product vegan, vegetarian and pescetarian, even when Open Food Facts only says "maybe vegan" (natural flavors, sugar), e.g. Oreo. "May contain milk" still makes it not dairy-free but doesn't change the diet. The rule is skipped when the product name names an animal product (e.g. "sliced bacon" with an incomplete list). It was applied to the product table too: 167,308 products became vegan-safe (151,727 were "check the label" before).

@@ -25,12 +25,18 @@ from __future__ import annotations
 import csv
 import gzip
 import os
+import re
 from collections import defaultdict
+
+from .live_rules import ANY_ALLERGEN, allergen_hits
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "product_predictions.csv.gz")
 # Depth of each category in the Open Food Facts category tree (1 = top level, e.g. en:spreads;
 # 5 = en:cocoa-and-hazelnuts-spreads). Built from taxonomies/food/categories.txt in openfoodfacts-server.
 DEPTH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "category_depth.json")
+
+ATTRIBUTE_TAG = re.compile(r"^en:(frozen|fresh|canned|dried|refrigerated|chilled|organic|plant-based|non-|"
+                           r"products-for-specific-diets|foods-to-be|ready-made|meals)")
 
 RESTRICTIONS = [
     "vegan", "vegetarian", "pescetarian",            # lifestyle diets
@@ -52,6 +58,16 @@ class ProductLookup:
                 s = row.get("yuka_score")
                 row["yuka_score"] = float(s) if s not in (None, "", "unknown") else None
                 row["categories"] = [t for t in (row.get("categories") or "").split(",") if t]
+                # Sanity check: an allergen in the product's own name or brand (e.g. "Peanut Butter Spread") beats a
+                # "safe" that came from an incomplete ingredient list -> "unknown" (check the label).
+                # Swaps only use "safe" products, so these are never recommended for that restriction.
+                name = f'{row.get("product_name") or ""} {row.get("brands") or ""}'.lower()
+                row["name_check"] = []
+                if ANY_ALLERGEN.search(name):
+                    for k in allergen_hits(name):
+                        if row.get(k) == "safe":
+                            row[k] = "unknown"
+                            row["name_check"].append(k)
                 code = row["code"]
                 self.products[code] = row
                 self.products.setdefault(code.lstrip("0"), row)   # accept barcodes without leading zeros
@@ -80,6 +96,7 @@ class ProductLookup:
             "restrictions": {r: row[r] for r in RESTRICTIONS},
             "sold_in_us": row.get("us") == "1",
             "categories": row["categories"],
+            "name_check": row["name_check"],   # restrictions set to "unknown" because the name names the allergen
         }
 
     def check(self, barcode: str, restrictions: list[str]) -> dict | None:
@@ -105,21 +122,30 @@ class ProductLookup:
 
         Works the same whether or not the product itself is safe for the user: it always
         looks for healthier options."""
-        restrictions = restrictions or []
         p = self.lookup(barcode)
         if p is None:
             return []
+        return self.alternatives_for(p, restrictions, n)
+
+    def alternatives_for(self, p: dict, restrictions: list[str] | None = None, n: int = 3) -> list[dict]:
+        """Same as alternatives(), for a product given as a dict (code, food_group, yuka_score,
+        categories). Used for products predicted live from a store page."""
+        restrictions = restrictions or []
         base = p["yuka_score"] if p["yuka_score"] is not None else -1
         group = p["food_group"]          # "unknown" -> subcategories only, no food-group check
 
         def pick(pool):
-            out = []
+            out, seen = [], set()
             for row in pool:
                 if row["yuka_score"] <= base:
                     break                               # sorted high -> low
                 if row["code"] == p["code"] or (group != "unknown" and row["food_group"] != group):
                     continue
+                same = ((row["product_name"] or "").strip().lower(), (row["brands"] or "").strip().lower())
+                if same in seen:                        # one swap per product, not per barcode/pack size
+                    continue
                 if all(row[r] == "safe" for r in restrictions):
+                    seen.add(same)
                     out.append(row)
                     if len(out) == n:
                         break
@@ -127,9 +153,11 @@ class ProductLookup:
 
         # only real taxonomy categories; with no food group, skip top-level ones like en:snacks
         min_depth = 2 if group == "unknown" else 1
+        # "what it is" categories (en:meat-analogues) come before "how it is sold" ones
+        # (en:frozen-plant-based-foods-mixes), however deep those are
         tags = sorted((t for t in p["categories"]
                        if t in self.by_category and self.depth.get(t, 0) >= min_depth and t != "en:undefined"),
-                      key=lambda t: (-self.depth.get(t, 0), len(self.by_category[t])))
+                      key=lambda t: (bool(ATTRIBUTE_TAG.match(t)), -self.depth.get(t, 0), len(self.by_category[t])))
         best, best_on = [], group
         for tag in tags:
             found = pick(self.by_category[tag])

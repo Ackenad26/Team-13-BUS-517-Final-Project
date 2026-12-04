@@ -1,4 +1,4 @@
-"""Lucky Bite demo: a local web page that runs the data feeder and the ML models together.
+"""Lucky Bite: a local web page that runs the data feeder and the ML models together.
 
 Run from the repo root:
 
@@ -7,7 +7,7 @@ Run from the repo root:
 
 Type a product name or a barcode, tick the user's restrictions, and the page shows:
   * the matched product (live from Open Food Facts via food_db_adapter.py),
-  * food group, Yuka score and safe / not safe / "check the label" per restriction (ml/),
+  * food group, health score (Yuka scale) and safe / not safe / "check the label" per restriction (ml/),
   * up to 3 healthier substitutes from the same subcategory that pass the restrictions.
 
 If Open Food Facts can't be reached, it still answers from the model table (offline mode).
@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlparse
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
-from ml.feeder_bridge import _db, add_model_predictions, get_model_predictions_tool, to_model_restrictions  # noqa: E402
+from ml.feeder_bridge import _db, add_model_predictions, live_predictions, to_model_restrictions  # noqa: E402
 from ml.product_lookup import RESTRICTIONS  # noqa: E402
 
 try:  # the feeder needs `requests`; the demo still runs offline without it
@@ -61,13 +61,15 @@ def _slug_name(path: str) -> str | None:
 
 
 def read_retailer_url(url: str) -> dict:
-    """Turn a supermarket/retailer product link into a barcode or a product name.
+    """Turn a supermarket/retailer product link into a barcode or a product name, and keep what
+    the page says about the product (ingredients, allergen warning, nutrition panel) for the live models.
     1) a 12-14 digit UPC/EAN in the URL (e.g. Kroger), 2) the page's structured data
     (gtin/upc, product name, brand), 3) the product name in the URL itself."""
     from urllib.parse import unquote, urlparse as _up
+    from ml.store_page import parse_store_page
     u = _up(url)
     info: dict = {"url": url, "store": u.netloc.replace("www.", ""), "barcode": None, "name": None,
-                  "brand": None, "how": None}
+                  "brand": None, "how": None, "page_read": False}
     m = re.search(r"(?<!\d)(\d{12,14})(?!\d)", u.path)
     if m:
         info.update(barcode=m.group(1), how="barcode in link")
@@ -77,29 +79,41 @@ def read_retailer_url(url: str) -> dict:
         html = r.text if r.ok else ""
     except Exception:
         html = ""
-    if html and not info["barcode"]:
-        g = re.search(r'"(?:gtin13|gtin12|gtin14|gtin|upc|primary_barcode)"\s*:\s*"?(\d{12,14})', html)
-        if g:
-            info.update(barcode=g.group(1), how="barcode on page")
     if html:
-        t = (re.search(r'<meta[^>]+property="og:title"[^>]+content="([^"]+)"', html)
-             or re.search(r"<title>([^<]+)</title>", html))
-        if t:
-            title = re.sub(r"\s*[:|\-–]\s*(Target|Walmart\.com|Amazon\.com.*|Kroger|Whole Foods Market.*)$", "",
-                           t.group(1).strip(), flags=re.I)
-            if len(title) > 3 and "access denied" not in title.lower() and "robot" not in title.lower():
-                info["name"] = title
-                info["how"] = info["how"] or "product name on page"
-        b = re.search(r'"brand"\s*:\s*\{[^}]*"name"\s*:\s*"([^"]+)"', html)
-        if b:
-            info["brand"] = b.group(1)
+        page = parse_store_page(html, url)
+        info["page_read"] = True
+        if not info["barcode"] and page["barcode"]:
+            info.update(barcode=page["barcode"], how="barcode on page")
+        if page["name"]:
+            info["name"] = page["name"]
+            info["how"] = info["how"] or "product name on page"
+        info["brand"] = page["brand"]
+        for k in ("ingredients", "warning", "serving_g", "nutrients_per_serving", "nutrients_100g"):
+            info[k] = page[k]
     if not info["name"]:
         slug = _slug_name(unquote(u.path))
         if slug:
             name = re.sub(r"(\d)-(\d)", r"\1.\2", slug)          # 5-5oz -> 5.5oz
-            info["name"] = re.sub(r"[-_]+", " ", name).strip()
+            name = re.sub(r"[-_]+", " ", name).strip()
+            info["name"] = re.sub(r"\s+\b(?=[a-z0-9]{10}\b)(?=[a-z0-9]*\d)[a-z0-9]{10}$", "", name, flags=re.I)  # drop ASIN ids
             info["how"] = info["how"] or "product name in link"
     return info
+
+
+def _live_product(page: dict, wanted: list[str]) -> dict:
+    """Product card for an item that is in no database: the models predict from the store page."""
+    n = page.get("nutrients_100g") or {}
+    product = {
+        "barcode": page.get("barcode") or "", "product_name": page.get("name"), "brand": page.get("brand"),
+        "source": f"{page.get('store')} product page (live prediction)",
+        "ingredients": {"text": page.get("ingredients")} if page.get("ingredients") else None,
+        "allergen_warning": page.get("warning"),
+        "nutrition_per_100g": {"sugars_g": n.get("sugars_100g"), "salt_g": n.get("salt_100g"),
+                               "energy_kcal": n.get("energy-kcal_100g")},
+        "scores": {},
+        "model_predictions": live_predictions(page, wanted),
+    }
+    return product
 
 
 def _offline_product(code: str) -> dict:
@@ -141,18 +155,57 @@ def _short(exc: Exception) -> str:
     return f"Open Food Facts: {msg[:200]}"
 
 
+OFF_NUT = {"calories_kcal": "energy-kcal_100g", "fat_g": "fat_100g", "saturated_fat_g": "saturated-fat_100g",
+           "carbohydrates_g": "carbohydrates_100g", "sugars_g": "sugars_100g", "fiber_g": "fiber_100g",
+           "protein_g": "proteins_100g", "salt_g": "salt_100g"}
+
+
+def _page_from_off(product: dict, page: dict | None) -> dict:
+    """What the live models need, from an Open Food Facts record; gaps filled from the store page."""
+    page = page or {}
+    al = product.get("allergens") or {}
+    nut = {v: (product.get("nutrition_per_100g") or {}).get(k) for k, v in OFF_NUT.items()}
+    nut = {k: v for k, v in nut.items() if v is not None}
+    return {"name": product.get("product_name") or page.get("name"), "brand": product.get("brand") or page.get("brand"),
+            "ingredients": (product.get("ingredients") or {}).get("text") or page.get("ingredients"),
+            "warning": " ".join(x for x in (al.get("declared_text"), al.get("may_contain_text"), page.get("warning")) if x),
+            "nutrients_100g": nut or page.get("nutrients_100g") or {}}
+
+
+def _apply_live(product: dict, page_like: dict, wanted: list[str]) -> None:
+    """Replace a 'not in the model table' answer with a live prediction (label overrides still apply)."""
+    from ml.feeder_bridge import _label_not_safe
+    mp = live_predictions(page_like, wanted)
+    overrides = {}
+    for r, tag in _label_not_safe(product).items():
+        if r in mp["restriction_flags"] and mp["restriction_flags"][r] != "not safe":
+            overrides[r] = {"model_said": mp["restriction_flags"][r], "label_tag": tag}
+            mp["restriction_flags"][r] = "not safe"
+    mp["label_overrides"] = overrides
+    product["model_predictions"] = mp
+
+
+def _has_facts(page: dict | None) -> bool:
+    return bool(page and (page.get("ingredients") or page.get("nutrients_100g") or page.get("warning")))
+
+
 def search(query: str, restrictions: list[str]) -> dict:
+    """Order: 1) the databases (Open Food Facts live, then the model table),
+    2) the ML models on what the store page (or the Open Food Facts record) says."""
     t0 = time.time()
     query = query.strip()
     wanted = to_model_restrictions(restrictions)
     out: dict = {"query": query, "restrictions": wanted, "candidates": [], "warnings": []}
+    page = None
 
     if feeder is None:
         out["warnings"].append(f"Live feeder unavailable ({FEEDER_IMPORT_ERROR}); answering from the model table.")
 
     if URL_RE.match(query):
         page = read_retailer_url(query)
-        out["from_link"] = page
+        out["from_link"] = {k: page.get(k) for k in ("url", "store", "barcode", "name", "brand", "how", "page_read")}
+        out["from_link"]["page_facts"] = [x for x, k in (("ingredients", "ingredients"), ("allergen warning", "warning"),
+                                          ("nutrition panel", "nutrients_100g")) if page.get(k)]
         if page["barcode"]:
             query = page["barcode"]
         elif page["name"]:
@@ -165,16 +218,35 @@ def search(query: str, restrictions: list[str]) -> dict:
 
     if BARCODE_RE.match(query):
         out["mode"] = "barcode"
-        product = None
+        product, off_missing = None, False
         if feeder is not None:
             try:
                 product = feeder.get_product_for_ai(query)
             except Exception as exc:
-                out["warnings"].append(_short(exc))
-        if product is None:
+                if type(exc).__name__ == "ProductNotFoundError":
+                    off_missing = True
+                else:
+                    out["warnings"].append(_short(exc))
+        if product is not None:                                   # 1a) in Open Food Facts
+            add_model_predictions(product, wanted)
+            if product["model_predictions"].get("status") != "ok":
+                _apply_live(product, _page_from_off(product, page), wanted)
+                out["warnings"].append("In Open Food Facts but not in the model table: food group, health score and "
+                                       "flags are predicted live from its ingredients and nutrition.")
+            out["status"] = "found"
+        elif _db().lookup(query) is not None:                     # 1b) in the model table
             product = _offline_product(query)
-        add_model_predictions(product, wanted)
-        out["status"] = "found" if product.get("product_name") or product["model_predictions"]["status"] == "ok" else "not_found"
+            add_model_predictions(product, wanted)
+            out["status"] = "found"
+        elif _has_facts(page):                                    # 2) in no database: predict from the store page
+            product = _live_product(page, wanted)
+            out["status"] = "predicted"
+        else:
+            product = _offline_product(query)
+            add_model_predictions(product, wanted)
+            out["status"] = "not_found"
+            if off_missing and page is not None:
+                out["warnings"].append("Not in Open Food Facts, and the store page didn't show ingredients or nutrition to predict from.")
         out["candidates"].append({"rank": 1, "confidence": "barcode", "product": product})
     else:
         out["mode"] = "name"
@@ -200,7 +272,7 @@ def search(query: str, restrictions: list[str]) -> dict:
             # Barcodes are US products: prefer matches the models cover, and if the live search
             # found none, add the best US matches from the model table.
             covered = [c for c in out["candidates"] if c["product"]["model_predictions"].get("status") == "ok"]
-            if not covered:
+            if not covered and not _has_facts(page):
                 seen = {c["product"].get("barcode") for c in out["candidates"]}
                 for product in _offline_name_search(query, limit=3):
                     if product["barcode"] not in seen:
@@ -216,8 +288,54 @@ def search(query: str, restrictions: list[str]) -> dict:
                 add_model_predictions(product, wanted)
                 out["candidates"].append({"rank": i, "confidence": "offline match", "product": product})
             out["status"] = "candidate_set" if out["candidates"] else "no_candidates"
+        # a store link with no barcode: unless the database has a confident match, the page itself comes first
+        if _has_facts(page):
+            live = {"rank": None, "confidence": "store page", "product": _live_product(page, wanted)}
+            sure = [c for c in out["candidates"] if c.get("confidence") == "high"
+                    and c["product"]["model_predictions"].get("status") == "ok"]
+            if sure:
+                out["candidates"].append(live)
+            else:
+                out["candidates"].insert(0, live)
+                out["status"] = "predicted"
+                if len(out["candidates"]) > 1:
+                    out["warnings"].append("No confident database match for this link, so the answer is predicted "
+                                           "from the store page. Possible database matches are listed below.")
 
     out["seconds"] = round(time.time() - t0, 2)
+    return out
+
+
+_WHERE_CACHE: dict = {}
+
+
+def where_to_buy(code: str, name: str, brand: str) -> dict:
+    """A retailer page for a recommended product. Tries Walmart's search by barcode (a direct product
+    link when it finds the item), otherwise gives search links at Target, Walmart and Whole Foods."""
+    from urllib.parse import quote_plus
+    key = (code, name)
+    if key in _WHERE_CACHE:
+        return _WHERE_CACHE[key]
+    upc = (code or "").lstrip("0")
+    upc = upc.zfill(12) if len(upc) <= 12 else upc
+    q = quote_plus(" ".join(x for x in (brand, name) if x)[:120])
+    by_code = upc if upc.isdigit() and len(upc) in (12, 13) else q
+    out = {"found": None, "search": [
+        {"store": "Target", "url": f"https://www.target.com/s?searchTerm={by_code}"},
+        {"store": "Walmart", "url": f"https://www.walmart.com/search?q={by_code}"},
+        {"store": "Whole Foods", "url": f"https://www.wholefoodsmarket.com/search?text={q}"},
+    ]}
+    if upc.isdigit():
+        try:
+            import requests
+            r = requests.get(f"https://www.walmart.com/search?q={upc}", timeout=5,
+                             headers={"User-Agent": BROWSER_UA, "Accept-Language": "en-US,en;q=0.9"})
+            m = re.search(r'"canonicalUrl"\s*:\s*"(/ip/[^"?]+)', r.text) if r.ok else None
+            if m:
+                out["found"] = {"store": "Walmart", "url": "https://www.walmart.com" + m.group(1)}
+        except Exception:
+            pass
+    _WHERE_CACHE[key] = out
     return out
 
 
@@ -246,6 +364,22 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, body, "application/json")
             except Exception as exc:
                 self._send(500, json.dumps({"error": str(exc)}).encode(), "application/json")
+        elif url.path in ("/app", "/app/", "/app.html"):
+            with open(os.path.join(ROOT, "demo", "app.html"), "rb") as f:
+                self._send(200, f.read(), "text/html; charset=utf-8")
+        elif url.path in ("/logo.png", "/icon.png", "/icon-180.png", "/wordmark.png"):
+            with open(os.path.join(ROOT, "demo", url.path.lstrip("/")), "rb") as f:
+                self._send(200, f.read(), "image/png")
+        elif url.path == "/manifest.json":
+            manifest = {"name": "Lucky Bite", "short_name": "Lucky Bite", "start_url": "/app", "display": "standalone",
+                        "background_color": "#ffffff", "theme_color": "#1b915c",
+                        "icons": [{"src": "/icon.png", "sizes": "512x512", "type": "image/png"},
+                                  {"src": "/icon-180.png", "sizes": "180x180", "type": "image/png"}]}
+            self._send(200, json.dumps(manifest).encode(), "application/manifest+json")
+        elif url.path == "/api/where":
+            qs = parse_qs(url.query)
+            g = lambda k: (qs.get(k) or [""])[0]
+            self._send(200, json.dumps(where_to_buy(g("code"), g("name"), g("brand"))).encode(), "application/json")
         elif url.path == "/api/restrictions":
             self._send(200, json.dumps(RESTRICTIONS).encode(), "application/json")
         else:
@@ -261,8 +395,17 @@ def main() -> None:
     t = time.time(); _db(); print(f"Ready in {time.time()-t:.1f} s.", flush=True)
     if FEEDER_IMPORT_ERROR:
         print(f"Note: live feeder unavailable ({FEEDER_IMPORT_ERROR}). Offline mode.")
-    print(f"Open http://localhost:{port}  (Ctrl+C to stop)", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    # LB_PHONE=1 also serves the app to phones on the same Wi-Fi
+    host = "0.0.0.0" if os.environ.get("LB_PHONE") == "1" else "127.0.0.1"
+    print(f"Website: http://localhost:{port}    Phone app: http://localhost:{port}/app  (Ctrl+C to stop)", flush=True)
+    if host == "0.0.0.0":
+        import socket
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(("8.8.8.8", 80)); ip = s.getsockname()[0]; s.close()
+            print(f"On your phone (same Wi-Fi): http://{ip}:{port}/app", flush=True)
+        except OSError:
+            pass
+    ThreadingHTTPServer((host, port), Handler).serve_forever()
 
 
 if __name__ == "__main__":
