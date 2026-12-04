@@ -93,7 +93,8 @@ def diet_from_ingredients(name, ing):
     """{'vegan'|'vegetarian'|'pescetarian': 1} when the ingredient list has no ingredient that rules them out;
     {} when it can't tell (no list, or an animal ingredient is named)."""
     s = RE_TRACES.sub(' ', clean(ing))
-    if len(s.strip()) < 15:
+    # a real ingredient list: at least 3 items, not a sentence like "contains colors free fruit and plant extract"
+    if len(s.strip()) < 15 or len(re.findall(r'[,;]', s)) < 2 or re.match(r'\s*(contains|ingredients? ?: ?contains)\b', s):
         return {}
     nm = (name or '').lower()
     # the name names an animal product (e.g. "...sliced bacon" with an incomplete list): don't trust the list,

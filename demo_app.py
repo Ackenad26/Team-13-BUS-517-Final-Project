@@ -266,12 +266,17 @@ def search(query: str, restrictions: list[str]) -> dict:
                     "source": "Open Food Facts search (details not fetched)",
                 }
                 add_model_predictions(product, wanted)
+                if product["model_predictions"].get("status") != "ok" and cand.get("product"):
+                    _apply_live(product, _page_from_off(product, None), wanted)   # fetched but not in the table
                 out["candidates"].append({"rank": cand.get("rank"), "confidence": cand.get("confidence"),
                                           "match_score": cand.get("match_score"),
                                           "retrieval_status": cand.get("retrieval_status"), "product": product})
             # Barcodes are US products: prefer matches the models cover, and if the live search
             # found none, add the best US matches from the model table.
-            covered = [c for c in out["candidates"] if c["product"]["model_predictions"].get("status") == "ok"]
+            def _us(c):  # barcodes are US products: a match counts only if the table knows it and it's sold in the US
+                row = _db().lookup(c["product"].get("barcode") or "")
+                return c["product"]["model_predictions"].get("status") == "ok" and bool(row and row["sold_in_us"])
+            covered = [c for c in out["candidates"] if _us(c)]
             if not covered and not _has_facts(page):
                 seen = {c["product"].get("barcode") for c in out["candidates"]}
                 for product in _offline_name_search(query, limit=3):

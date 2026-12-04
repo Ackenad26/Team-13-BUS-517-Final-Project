@@ -28,7 +28,7 @@ import os
 import re
 from collections import defaultdict
 
-from .live_rules import ANY_ALLERGEN, allergen_hits
+from .live_rules import ANY_ALLERGEN, allergen_hits, name_diet_rules
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "product_predictions.csv.gz")
 # Depth of each category in the Open Food Facts category tree (1 = top level, e.g. en:spreads;
@@ -63,6 +63,11 @@ class ProductLookup:
                 # Swaps only use "safe" products, so these are never recommended for that restriction.
                 name = f'{row.get("product_name") or ""} {row.get("brands") or ""}'.lower()
                 row["name_check"] = []
+                # gummy candy / marshmallows: gelatin unless labelled vegan (Marc's rule), so never a vegan swap
+                for k, (v, _why, strong) in name_diet_rules(row.get("product_name") or "").items():
+                    if strong and not v and row.get(k) == "safe":
+                        row[k] = "not safe"
+                        row["name_check"].append(k)
                 if ANY_ALLERGEN.search(name):
                     for k in allergen_hits(name):
                         if row.get(k) == "safe":
