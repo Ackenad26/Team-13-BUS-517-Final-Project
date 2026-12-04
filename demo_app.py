@@ -39,6 +39,67 @@ else:
 
 PAGE = os.path.join(ROOT, "demo", "index.html")
 BARCODE_RE = re.compile(r"^\d{8,14}$")
+URL_RE = re.compile(r"^https?://", re.I)
+STOPWORDS = {"and", "with", "the", "of", "in", "a", "an", "for", "to", "oz", "ct", "pk", "pack", "fl", "lb", "g", "ml"}
+BROWSER_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
+
+
+def _slug_name(path: str) -> str | None:
+    """Product name from a store URL path, e.g. Target /p/siete-sour-cream-...-5-5oz/-/A-94742816,
+    Walmart /ip/<slug>/<id>, Amazon /<slug>/dp/<asin>, Kroger /p/<slug>/<upc>."""
+    parts = [x for x in path.split("/") if x]
+    for marker in ("p", "ip", "product", "products"):
+        if marker in parts:
+            i = parts.index(marker)
+            if i + 1 < len(parts) and "-" in parts[i + 1]:
+                return parts[i + 1]
+    if "dp" in parts and parts.index("dp") > 0:
+        return parts[parts.index("dp") - 1]
+    hyph = [x for x in parts if x.count("-") >= 2]
+    return max(hyph, key=len) if hyph else None
+
+
+def read_retailer_url(url: str) -> dict:
+    """Turn a supermarket/retailer product link into a barcode or a product name.
+    1) a 12-14 digit UPC/EAN in the URL (e.g. Kroger), 2) the page's structured data
+    (gtin/upc, product name, brand), 3) the product name in the URL itself."""
+    from urllib.parse import unquote, urlparse as _up
+    u = _up(url)
+    info: dict = {"url": url, "store": u.netloc.replace("www.", ""), "barcode": None, "name": None,
+                  "brand": None, "how": None}
+    m = re.search(r"(?<!\d)(\d{12,14})(?!\d)", u.path)
+    if m:
+        info.update(barcode=m.group(1), how="barcode in link")
+    try:
+        import requests
+        r = requests.get(url, headers={"User-Agent": BROWSER_UA, "Accept-Language": "en-US,en;q=0.9"}, timeout=6)
+        html = r.text if r.ok else ""
+    except Exception:
+        html = ""
+    if html and not info["barcode"]:
+        g = re.search(r'"(?:gtin13|gtin12|gtin14|gtin|upc|primary_barcode)"\s*:\s*"?(\d{12,14})', html)
+        if g:
+            info.update(barcode=g.group(1), how="barcode on page")
+    if html:
+        t = (re.search(r'<meta[^>]+property="og:title"[^>]+content="([^"]+)"', html)
+             or re.search(r"<title>([^<]+)</title>", html))
+        if t:
+            title = re.sub(r"\s*[:|\-–]\s*(Target|Walmart\.com|Amazon\.com.*|Kroger|Whole Foods Market.*)$", "",
+                           t.group(1).strip(), flags=re.I)
+            if len(title) > 3 and "access denied" not in title.lower() and "robot" not in title.lower():
+                info["name"] = title
+                info["how"] = info["how"] or "product name on page"
+        b = re.search(r'"brand"\s*:\s*\{[^}]*"name"\s*:\s*"([^"]+)"', html)
+        if b:
+            info["brand"] = b.group(1)
+    if not info["name"]:
+        slug = _slug_name(unquote(u.path))
+        if slug:
+            name = re.sub(r"(\d)-(\d)", r"\1.\2", slug)          # 5-5oz -> 5.5oz
+            info["name"] = re.sub(r"[-_]+", " ", name).strip()
+            info["how"] = info["how"] or "product name in link"
+    return info
 
 
 def _offline_product(code: str) -> dict:
@@ -51,20 +112,25 @@ def _offline_product(code: str) -> dict:
 
 
 def _offline_name_search(query: str, limit: int = 5) -> list[dict]:
-    words = [w for w in re.findall(r"[a-z0-9]+", query.lower()) if len(w) > 1]
+    words = [w for w in re.findall(r"[a-z0-9]+", query.lower())
+             if len(w) > 1 and w not in STOPWORDS and not any(ch.isdigit() for ch in w)]
+    if not words:
+        return []
+    import math
+    rows = [(row, f'{row["product_name"]} {row["brands"]}'.lower())
+            for code, row in _db().products.items() if code == row["code"] and row.get("us") == "1"]
+    # rare words (a brand like "cheerios") count for more than common ones ("cereal", "free")
+    df = {w: sum(w in name for _, name in rows) for w in words}
+    idf = {w: math.log((len(rows) + 1) / (df[w] + 1)) for w in words}
+    total = sum(idf.values()) or 1.0
     hits = []
-    for code, row in _db().products.items():
-        if code != row["code"] or row.get("us") != "1":
-            continue
-        name = f'{row["product_name"]} {row["brands"]}'.lower()
-        if words and all(w in name for w in words):
-            hits.append(row)
-            if len(hits) >= 200:
-                break
-    def rank(r):
-        pname = (r["product_name"] or "").lower()
-        return (not all(w in pname for w in words), r["yuka_score"] is None, len(pname))
-    hits.sort(key=rank)
+    for row, name in rows:
+        sc = sum(idf[w] for w in words if w in name)
+        if sc >= 0.5 * total:
+            pname = (row["product_name"] or "").lower()
+            hits.append((-sc, -sum(idf[w] for w in words if w in pname), row["yuka_score"] is None, len(pname), row))
+    hits.sort(key=lambda h: h[:4])
+    hits = [h[4] for h in hits]
     return [_offline_product(r["code"]) for r in hits[:limit]]
 
 
@@ -83,6 +149,19 @@ def search(query: str, restrictions: list[str]) -> dict:
 
     if feeder is None:
         out["warnings"].append(f"Live feeder unavailable ({FEEDER_IMPORT_ERROR}); answering from the model table.")
+
+    if URL_RE.match(query):
+        page = read_retailer_url(query)
+        out["from_link"] = page
+        if page["barcode"]:
+            query = page["barcode"]
+        elif page["name"]:
+            query = page["name"]
+        else:
+            out["status"] = "no_candidates"
+            out["warnings"].append("Couldn't find a product name or barcode in that link.")
+            out["seconds"] = round(time.time() - t0, 2)
+            return out
 
     if BARCODE_RE.match(query):
         out["mode"] = "barcode"

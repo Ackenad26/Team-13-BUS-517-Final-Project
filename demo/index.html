@@ -70,12 +70,12 @@
 <body>
 <header>
   <h1>Lucky <span>Bite</span> demo</h1>
-  <p class="sub">Type a product name or barcode, pick your restrictions, and get a verdict plus healthier swaps.</p>
+  <p class="sub">Type a product name, barcode or store link, pick your restrictions, and get a verdict plus healthier swaps.</p>
 </header>
 <main>
   <form id="f">
     <div class="row">
-      <input id="q" type="text" placeholder="e.g. Cheerios, Nutella 750 g jar, or 0016000163928" autocomplete="off">
+      <input id="q" type="text" placeholder="Product name, barcode, or a store link (Target, Walmart, Kroger, Amazon…)" autocomplete="off">
       <button id="go" type="submit">Check</button>
     </div>
     <div class="chips" id="chips"></div>
@@ -83,7 +83,7 @@
       <a data-q="0016000163928">Cheerios (barcode)</a>
       <a data-q="3017620425035">Nutella (barcode)</a>
       <a data-q="Haribo Goldbears">Haribo Goldbears</a>
-      <a data-q="Oreo cookies">Oreo cookies</a>
+      <a data-q="https://www.target.com/p/siete-sour-cream-and-onion-kettle-chips-5-5oz/-/A-94742816">Target link</a>
     </div>
   </form>
   <div class="status" id="status"></div>
@@ -136,7 +136,8 @@ function render(d){
   const statusTxt = {candidate_set: "Best match below.", ambiguous: "A few products match closely; pick the right one below.",
     low_confidence: "Not sure which product you mean; add a brand or size.", no_candidates: "No products found.",
     found: "Found by barcode.", not_found: "Barcode not found."}[d.status] || "";
-  $("status").innerHTML = `${esc(statusTxt)} <span>(${d.seconds}s)</span>${warn}`;
+  const link = d.from_link ? `<div>From ${esc(d.from_link.store)}: ${d.from_link.barcode ? "barcode " + esc(d.from_link.barcode) : "“" + esc(d.from_link.name || "") + "”"} (${esc(d.from_link.how || "")})</div>` : "";
+  $("status").innerHTML = `${esc(statusTxt)} <span>(${d.seconds}s)</span>${link}${warn}`;
   if (!d.candidates.length) return;
   $("result").innerHTML = productCard(d.candidates[0].product, d.restrictions);
   wireAlts($("result"));
