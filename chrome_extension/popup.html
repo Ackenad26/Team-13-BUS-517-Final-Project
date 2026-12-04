@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lucky Bite</title>
+<link rel="stylesheet" href="panel.css">
+<style>
+  body { width: 340px; display: block; }
+  .wm { width: 190px; display: block; margin: 16px auto 8px; }
+  main { padding: 8px 18px 18px; }
+  .status { font-size: 13px; border-radius: 10px; padding: 8px 12px; margin-top: 14px; }
+  .status.ok { background: var(--green-bg); color: var(--green); } .status.off { background: var(--bad-bg); color: var(--bad); }
+  h2 { margin: 16px 0 4px; font-size: 16px; }
+</style>
+</head>
+<body>
+<img class="wm" src="wordmark.png" alt="Lucky Bite: Know before you bite">
+<main>
+  <p class="note" style="margin-top:0">Open a product on Target, Walmart or Whole Foods and Lucky Bite checks it for you.</p>
+  <h2>My restrictions</h2>
+  <div class="chips" id="chips"></div>
+  <div class="status" id="status">Checking the Lucky Bite server…</div>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>

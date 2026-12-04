@@ -60,7 +60,7 @@ def _slug_name(path: str) -> str | None:
     return max(hyph, key=len) if hyph else None
 
 
-def read_retailer_url(url: str) -> dict:
+def read_retailer_url(url: str, html: str | None = None) -> dict:
     """Turn a supermarket/retailer product link into a barcode or a product name, and keep what
     the page says about the product (ingredients, allergen warning, nutrition panel) for the live models.
     1) a 12-14 digit UPC/EAN in the URL (e.g. Kroger), 2) the page's structured data
@@ -73,12 +73,13 @@ def read_retailer_url(url: str) -> dict:
     m = re.search(r"(?<!\d)(\d{12,14})(?!\d)", u.path)
     if m:
         info.update(barcode=m.group(1), how="barcode in link")
-    try:
-        import requests
-        r = requests.get(url, headers={"User-Agent": BROWSER_UA, "Accept-Language": "en-US,en;q=0.9"}, timeout=6)
-        html = r.text if r.ok else ""
-    except Exception:
-        html = ""
+    if html is None:     # the browser extension sends the page it already has; otherwise fetch it
+        try:
+            import requests
+            r = requests.get(url, headers={"User-Agent": BROWSER_UA, "Accept-Language": "en-US,en;q=0.9"}, timeout=6)
+            html = r.text if r.ok else ""
+        except Exception:
+            html = ""
     if html:
         page = parse_store_page(html, url)
         info["page_read"] = True
@@ -286,7 +287,7 @@ def _has_facts(page: dict | None) -> bool:
     return bool(page and (page.get("ingredients") or page.get("nutrients_100g") or page.get("warning")))
 
 
-def search(query: str, restrictions: list[str]) -> dict:
+def search(query: str, restrictions: list[str], html: str | None = None) -> dict:
     """Order: 1) the databases (Open Food Facts live, then the model table),
     2) the ML models on what the store page (or the Open Food Facts record) says."""
     t0 = time.time()
@@ -299,7 +300,7 @@ def search(query: str, restrictions: list[str]) -> dict:
         out["warnings"].append(f"Live feeder unavailable ({FEEDER_IMPORT_ERROR}); answering from the model table.")
 
     if URL_RE.match(query):
-        page = read_retailer_url(query)
+        page = read_retailer_url(query, html)
         out["from_link"] = {k: page.get(k) for k in ("url", "store", "barcode", "name", "brand", "how", "page_read")}
         out["from_link"]["page_facts"] = [x for x, k in (("ingredients", "ingredients"), ("allergen warning", "warning"),
                                           ("nutrition panel", "nutrients_100g")) if page.get(k)]
@@ -465,6 +466,25 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def do_POST(self) -> None:  # noqa: N802
+        """/api/page: the Lucky Bite browser extension sends the store page the user is looking at
+        ({"url", "html", "r": [restrictions]}), so the page is read exactly as the user sees it."""
+        if urlparse(self.path).path != "/api/page":
+            self._send(404, b'{"error":"not found"}', "application/json")
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 15_000_000:
+                raise ValueError("page too large")
+            req = json.loads(self.rfile.read(n) or b"{}")
+            url = str(req.get("url") or "")
+            if not URL_RE.match(url):
+                raise ValueError("url must be a web link")
+            body = json.dumps(search(url, [str(x) for x in req.get("r") or []], req.get("html")), default=str).encode()
+            self._send(200, body, "application/json")
+        except Exception as exc:
+            self._send(500, json.dumps({"error": str(exc)}).encode(), "application/json")
 
     def do_GET(self) -> None:  # noqa: N802
         url = urlparse(self.path)
